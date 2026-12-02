@@ -319,7 +319,7 @@ func (p *parser) step(s sub) Step {
 			st.What = md
 		case "why":
 			st.Why = md
-		case "verify":
+		case "verify", "check":
 			st.Verify = md
 		case "watch out":
 			st.Watch = md

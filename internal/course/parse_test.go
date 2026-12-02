@@ -189,3 +189,14 @@ func TestParseBadDirective(t *testing.T) {
 		t.Errorf("capitalized @word must stay prose: %q", c.Overview.Markdown)
 	}
 }
+
+func TestParseCheckIsVerifyAlias(t *testing.T) {
+	doc := "---\ntitle: t\nmode: build\nrepos:\n  - {name: a, base: main, branch: b}\n---\n# Module: M\n## Step: S\n### What\nw\n### Why\ny\n### Check\nrun tests\n"
+	c, issues := Parse([]byte(doc))
+	if len(issues) != 0 {
+		t.Fatalf("issues: %+v", issues)
+	}
+	if c.Modules[0].Steps[0].Verify != "run tests" {
+		t.Fatalf("Verify = %q", c.Modules[0].Steps[0].Verify)
+	}
+}
