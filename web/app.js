@@ -553,14 +553,33 @@
   /* search */
 
   function mark(text, terms) {
-    let out = esc(text);
-    terms.forEach((t) => {
+    // Find matches in the raw text, then escape each piece: a query can never land inside
+    // an HTML entity such as &amp;.
+    const raw = String(text ?? '');
+    const lower = raw.toLowerCase();
+    const ranges = [];
+    terms.forEach((term) => {
+      const t = String(term).toLowerCase();
       if (!t) return;
-      const re = new RegExp('(' + esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
-      out = out.replace(re, '<mark>$1</mark>');
+      for (let i = lower.indexOf(t); i !== -1; i = lower.indexOf(t, i + t.length)) ranges.push([i, i + t.length]);
     });
-    return out;
+    if (!ranges.length) return esc(raw);
+    ranges.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    ranges.forEach(([from, to]) => {
+      const last = merged[merged.length - 1];
+      if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+      else merged.push([from, to]);
+    });
+    let out = '';
+    let pos = 0;
+    merged.forEach(([from, to]) => {
+      out += esc(raw.slice(pos, from)) + '<mark>' + esc(raw.slice(from, to)) + '</mark>';
+      pos = to;
+    });
+    return out + esc(raw.slice(pos));
   }
+
 
   async function search(query) {
     if (q.value !== query) q.value = query;
