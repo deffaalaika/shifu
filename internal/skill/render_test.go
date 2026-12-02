@@ -86,3 +86,20 @@ func TestRenderRejectsInvalidAnswers(t *testing.T) {
 		t.Fatal("rendered with invalid answers")
 	}
 }
+
+func TestRenderLeavesNoSecondSkillBeside(t *testing.T) {
+	o := opts(t)
+	skills := filepath.Dir(o.OutDir)
+	stale := o.OutDir + ".tmp-20261201-000000" // left by an interrupted render of an older version
+	os.MkdirAll(stale, 0o755)
+	os.WriteFile(filepath.Join(stale, "SKILL.md"), []byte("---\nname: shifu\n---\n"), 0o644)
+	if _, err := Render(o); err != nil {
+		t.Fatal(err)
+	}
+	entries, _ := os.ReadDir(skills)
+	for _, e := range entries {
+		if e.Name() != "shifu" {
+			t.Errorf("%s left in the skills folder: Claude Code would load it as a second skill", e.Name())
+		}
+	}
+}
