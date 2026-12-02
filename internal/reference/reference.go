@@ -4,6 +4,7 @@ package reference
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/deffaalaika/shifu/internal/fsx"
@@ -65,6 +66,25 @@ func (r *Reference) Save(path string) error {
 
 var contextSizes = []int{3, 5, 8, 13}
 
+// aiLine matches attribution lines tools add to commit messages. The reference messages
+// become the developer's own, so these never reach the course.
+var aiLine = regexp.MustCompile(`(?i)^(co-authored-by:.*(claude|anthropic)|claude-session:|https://claude\.ai/code/)|generated with \[?claude code`)
+
+func stripAIAttribution(body string) string {
+	var kept []string
+	for _, l := range strings.Split(body, "\n") {
+		if aiLine.MatchString(strings.TrimSpace(l)) {
+			continue
+		}
+		kept = append(kept, l)
+	}
+	out := strings.Join(kept, "\n")
+	for strings.Contains(out, "\n\n\n") {
+		out = strings.ReplaceAll(out, "\n\n\n", "\n\n")
+	}
+	return strings.TrimSpace(out)
+}
+
 // Extract snapshots the first-parent commits in base..head of the repository at dir.
 func Extract(dir, base, head string) (Repo, error) {
 	baseSHA, err := revParse(dir, base)
@@ -114,7 +134,7 @@ func extractCommit(dir, sha string) (Commit, error) {
 		return Commit{}, err
 	}
 	subject, body, _ := strings.Cut(msg, "\x00")
-	c := Commit{SHA: sha, Subject: strings.TrimSpace(subject), Body: strings.TrimSpace(body), Files: []File{}}
+	c := Commit{SHA: sha, Subject: strings.TrimSpace(subject), Body: stripAIAttribution(body), Files: []File{}}
 
 	changes, err := gitx.Changes(dir, parent, sha)
 	if err != nil {
