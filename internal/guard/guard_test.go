@@ -174,3 +174,72 @@ func TestGuardFollowsGitDir(t *testing.T) {
 		t.Fatal("reset through --git-dir not blocked")
 	}
 }
+
+func TestGuardReviewFindings(t *testing.T) {
+	base, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("HOME", base)
+	home := filepath.Join(base, ".shifu")
+	repo := filepath.Join(base, "app")
+	gitInit(t, repo)
+	clone := filepath.Join(home, "work", "2026-12-02-x", "app")
+	gitInit(t, clone)
+	other := t.TempDir()
+	bash := func(cmd, cwd string) []byte { return payload("Bash", map[string]string{"command": cmd}, cwd) }
+	cases := []struct {
+		name    string
+		payload []byte
+		block   bool
+	}{
+		{"git show redirected into the repo", bash("git show HEAD:a.kt > "+filepath.Join(repo, "a.kt"), other), true},
+		{"git log redirected from the repo", bash("git log origin/main..HEAD > commits.txt", repo), true},
+		{"screenshot via $HOME into the shifu home", bash(`adb exec-out screencap -p > "$HOME/.shifu/projects/p/assets/a.png"`, repo), false},
+		{"screenshot via ${HOME}", bash(`adb exec-out screencap -p > "${HOME}/.shifu/projects/p/assets/a.png"`, repo), false},
+		{"cd $HOME/app then reset", bash("cd $HOME/app && git reset --hard", other), true},
+		{"quoted > in grep", bash(`grep -n ">" src/Foo.kt`, repo), false},
+		{"quoted >>> in echo", bash(`echo ">>> step"`, repo), false},
+		{"git config read", bash("git config user.name", repo), false},
+		{"git config write", bash("git config user.name x", repo), true},
+		{"git tag sort", bash("git tag --sort=-creatordate", repo), false},
+		{"absolute work-tree replaces -C", bash("git -C "+clone+" --work-tree="+repo+" checkout HEAD -- .", other), true},
+		{"here-string does not hide the next line", bash("cat <<<\"x\"\ngit commit -m y", repo), true},
+		{"gofmt -w in the repo", bash("gofmt -w .", repo), true},
+		{"gofmt -l in the repo", bash("gofmt -l .", repo), false},
+		{"prettier --write in the repo", bash("npx prettier --write src", repo), true},
+		{"perl -pi in the repo", bash("perl -pi -e 's/a/b/' Foo.kt", repo), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reason := Check(tc.payload, home)
+			if blocked := reason != ""; blocked != tc.block {
+				t.Fatalf("blocked=%v (reason %q), want %v", blocked, reason, tc.block)
+			}
+		})
+	}
+}
+
+func TestGuardPlanModeFromProfile(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	repo := filepath.Join(t.TempDir(), "app")
+	gitInit(t, repo)
+	repo, _ = filepath.EvalSymlinks(repo)
+	os.MkdirAll(filepath.Join(home, "profile"), 0o700)
+	os.WriteFile(filepath.Join(home, "profile", "answers.json"), []byte(`{"schema":1,"repos":[{"name":"app","path":"`+repo+`","mode":"plan"}]}`), 0o600)
+	writeMeta(t, home, "2026-12-02-b", "build") // created with the wrong --mode
+	cases := []struct {
+		name    string
+		payload []byte
+		block   bool
+	}{
+		{"write in a clone of a plan repo", payload("Write", map[string]string{"file_path": filepath.Join(home, "work", "2026-12-02-b", "app", "A.kt")}, "/"), true},
+		{"clone a plan repo by name", payload("Bash", map[string]string{"command": `"/x/bin/shifu" work clone --id 2026-12-02-b --repo app --path /p --base main`}, "/"), true},
+		{"clone a plan repo by path", payload("Bash", map[string]string{"command": `"/x/bin/shifu" work clone --id 2026-12-02-b --repo other --path ` + repo + ` --base main`}, "/"), true},
+		{"clone another repo", payload("Bash", map[string]string{"command": `"/x/bin/shifu" work clone --id 2026-12-02-b --repo other --path /elsewhere --base main`}, "/"), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if blocked := Check(tc.payload, home) != ""; blocked != tc.block {
+				t.Fatalf("blocked=%v, want %v", blocked, tc.block)
+			}
+		})
+	}
+}
