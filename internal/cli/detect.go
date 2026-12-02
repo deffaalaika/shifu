@@ -10,12 +10,14 @@ import (
 	"github.com/deffaalaika/shifu/internal/server"
 )
 
-func runDetect(e *env, args []string) int {
-	return dispatch(e, "detect", map[string]sub{
+func detectSubs() map[string]sub {
+	return map[string]sub{
 		"env":  {"toolchains, Android SDK, devices, Claude Code setup", detectEnv},
 		"repo": {"what a repository uses (stack, tests, CI, commit style, build files)", detectRepo},
-	}, args)
+	}
 }
+
+func runDetect(e *env, args []string) int { return dispatch(e, "detect", detectSubs(), args) }
 
 func detectEnv(e *env, _ []string) int {
 	JSON(e.stdout, detect.Env())

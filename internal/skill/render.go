@@ -68,6 +68,7 @@ Nothing yet. After each project, shifu proposes lessons here (with your approval
 `
 
 var funcs = template.FuncMap{
+	"sq":    func(s string) string { return strings.ReplaceAll(s, "'", "''") },
 	"join":  strings.Join,
 	"lower": strings.ToLower,
 	"upper": strings.ToUpper,

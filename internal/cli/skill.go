@@ -23,9 +23,11 @@ func skillDir() (string, error) {
 	return filepath.Dir(filepath.Dir(exe)), nil
 }
 
-func runProfile(e *env, args []string) int {
-	return dispatch(e, "profile", map[string]sub{"check": {"validate answers.json", profileCheck}}, args)
+func profileSubs() map[string]sub {
+	return map[string]sub{"check": {"validate answers.json", profileCheck}}
 }
+
+func runProfile(e *env, args []string) int { return dispatch(e, "profile", profileSubs(), args) }
 
 func profileCheck(e *env, args []string) int {
 	fs := flags(e, "profile check")
@@ -46,9 +48,11 @@ func profileCheck(e *env, args []string) int {
 	return 0
 }
 
-func runSkill(e *env, args []string) int {
-	return dispatch(e, "skill", map[string]sub{"render": {"generate the personal /shifu skill from answers.json", skillRender}}, args)
+func skillSubs() map[string]sub {
+	return map[string]sub{"render": {"generate the personal /shifu skill from answers.json", skillRender}}
 }
+
+func runSkill(e *env, args []string) int { return dispatch(e, "skill", skillSubs(), args) }
 
 func skillRender(e *env, args []string) int {
 	fs := flags(e, "skill render")
@@ -80,8 +84,12 @@ func skillRender(e *env, args []string) int {
 	return 0
 }
 
+func settingsSubs() map[string]sub {
+	return map[string]sub{"add-dir": {"let Claude Code write in a folder without asking every time", settingsAddDir}}
+}
+
 func runClaudeSettings(e *env, args []string) int {
-	return dispatch(e, "claude-settings", map[string]sub{"add-dir": {"let Claude Code write in a folder without asking every time", settingsAddDir}}, args)
+	return dispatch(e, "claude-settings", settingsSubs(), args)
 }
 
 func settingsAddDir(e *env, args []string) int {
@@ -123,13 +131,15 @@ func hasValue(flagArg string) bool {
 	return false
 }
 
-func runAutostart(e *env, args []string) int {
-	return dispatch(e, "autostart", map[string]sub{
+func autostartSubs() map[string]sub {
+	return map[string]sub{
 		"enable":  {"start the website at login", autostartEnable},
 		"disable": {"stop starting the website at login", autostartDisable},
 		"status":  {"is the login item installed?", autostartStatus},
-	}, args)
+	}
 }
+
+func runAutostart(e *env, args []string) int { return dispatch(e, "autostart", autostartSubs(), args) }
 
 func autostartEnable(e *env, args []string) int {
 	port, ok := portFlag(e, "autostart enable", args)
@@ -167,4 +177,3 @@ func autostartStatus(e *env, _ []string) int {
 	JSON(e.stdout, map[string]bool{"enabled": on})
 	return 0
 }
-

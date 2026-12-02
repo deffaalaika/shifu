@@ -346,9 +346,11 @@ type conceptRow struct {
 	Projects int    `json:"projects"`
 }
 
-func runConcepts(e *env, args []string) int {
-	return dispatch(e, "concepts", map[string]sub{"list": {"concept ids already explained in earlier projects", conceptsList}}, args)
+func conceptsSubs() map[string]sub {
+	return map[string]sub{"list": {"concept ids already explained in earlier projects", conceptsList}}
 }
+
+func runConcepts(e *env, args []string) int { return dispatch(e, "concepts", conceptsSubs(), args) }
 
 func conceptsList(e *env, _ []string) int {
 	reg, err := store.LoadConcepts()

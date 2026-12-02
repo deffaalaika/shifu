@@ -1,0 +1,23 @@
+# {{.A.You.Name}}'s profile
+
+Rendered from `{{.Home}}/profile/answers.json` on {{.RenderedAt}} (shifu {{.Version}}). Change it
+with `/shifu-setup edit <section>`, never here.
+
+| | |
+|---|---|
+| Roles | {{join .A.You.Roles ", "}} |
+| Level | {{.A.You.Level}} |
+| Stack | {{join .A.You.Stack ", "}} |
+| Language, tone, depth | {{.A.You.Language}}, {{.A.You.Tone}}, {{.A.You.Depth}} |
+| AI may write code | {{.A.Rules.AIWritesCode}} |
+| Branch pattern | `{{.A.Git.Branch}}` |
+| Commit convention | {{.A.Git.Convention}}{{if .A.Git.Template}} (`{{.A.Git.Template}}`){{end}} |
+| Push | {{.A.Git.Push}} |
+
+## Repos
+
+| Name | Path | Base | Mode | Playbook | Notes |
+|---|---|---|---|---|---|
+{{- range .Repos}}
+| {{.Name}} | `{{.Path}}` | {{.Base}} | {{.Mode}} | {{.Playbook}} | {{if .NotesFile}}`references/{{.NotesFile}}`{{else}}none{{end}} |
+{{- end}}

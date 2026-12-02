@@ -6,12 +6,14 @@ import (
 	"github.com/deffaalaika/shifu/internal/work"
 )
 
-func runWork(e *env, args []string) int {
-	return dispatch(e, "work", map[string]sub{
+func workSubs() map[string]sub {
+	return map[string]sub{
 		"clone":  {"create an isolated reference clone of a repo", workClone},
 		"remove": {"delete a project's reference clones", workRemove},
-	}, args)
+	}
 }
+
+func runWork(e *env, args []string) int { return dispatch(e, "work", workSubs(), args) }
 
 func workClone(e *env, args []string) int {
 	fs := flags(e, "work clone")

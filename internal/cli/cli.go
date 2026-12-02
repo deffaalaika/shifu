@@ -44,6 +44,20 @@ func commands() map[string]command {
 	}
 }
 
+// subcommands lists the commands that take a subcommand, for help and for checking the docs.
+func subcommands() map[string]map[string]sub {
+	return map[string]map[string]sub{
+		"project":         projectSubs(),
+		"concepts":        conceptsSubs(),
+		"detect":          detectSubs(),
+		"work":            workSubs(),
+		"profile":         profileSubs(),
+		"skill":           skillSubs(),
+		"claude-settings": settingsSubs(),
+		"autostart":       autostartSubs(),
+	}
+}
+
 // Run executes the command line args (without the program name) and returns the exit code.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	e := &env{stdin: stdin, stdout: stdout, stderr: stderr}

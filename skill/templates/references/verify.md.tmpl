@@ -1,0 +1,45 @@
+# Verify
+
+How to prove the work in the reference clone. Playbooks in `playbooks/` hold the recipes:
+{{range $i, $p := .Playbooks}}{{if $i}}, {{end}}`playbooks/{{$p}}.md`{{end}}.
+
+## Repos and their commands
+{{range .Repos}}
+### {{.Name}}
+
+- Path `{{.Path}}`, base `{{.Base}}`, mode {{.Mode}}, playbook `{{.Playbook}}`{{if .NotesFile}}, notes `references/{{.NotesFile}}`{{end}}
+{{- if .Commands.Build}}
+- Build: `{{.Commands.Build}}`{{end}}
+{{- if .Commands.Test}}
+- Test: `{{.Commands.Test}}`{{end}}
+{{- if .Commands.Lint}}
+- Lint: `{{.Commands.Lint}}`{{end}}
+{{- if .Commands.Run}}
+- Run: `{{.Commands.Run}}`{{end}}
+{{- if .Copy}}
+- Copied into the clone: {{range $i, $c := .Copy}}{{if $i}}, {{end}}`{{$c}}`{{end}}{{end}}
+{{- if .DependsOn}}
+- Depends on: {{join .DependsOn ", "}}{{end}}
+{{end}}
+## Devices and screens
+
+{{- if .A.Rules.ShareScreens}}
+Screenshots and logs may be read. Use debug builds and test accounts only.
+{{- else}}
+Do not capture or read screenshots or screen content. Verify with tests and logs only, and say in
+the course which visual checks {{.A.You.Name}} should do by hand.
+{{- end}}
+{{- if eq .A.Rules.Device.Prefer "physical"}}
+Use a connected physical device first; fall back to the emulator `{{.A.Rules.Device.AVD}}`.
+{{- else if eq .A.Rules.Device.Prefer "emulator"}}
+Use the emulator `{{.A.Rules.Device.AVD}}`{{if eq .A.Rules.Device.Emulator "headless"}}, headless{{else}}, with a window{{end}}.
+{{- else}}
+No device runs: verify with tests and builds, and list device checks for {{.A.You.Name}} in the course.
+{{- end}}
+
+## Evidence
+
+- Quote counts from real output ("14 tests, 0 failures").
+- Screenshots go to `{{.Home}}/projects/<id>/assets/` as `before.png` and `after.png` (more with a
+  suffix), and into the Overview with `@screen`.
+- If something cannot be verified here, say so in the demo and in the step's Check.

@@ -200,3 +200,21 @@ func TestParseCheckIsVerifyAlias(t *testing.T) {
 		t.Fatalf("Verify = %q", c.Modules[0].Steps[0].Verify)
 	}
 }
+
+func TestCourseFormatExampleParses(t *testing.T) {
+	b := mustRead(t, "../../skill/references/course-format.md")
+	doc := string(b)
+	start := strings.Index(doc, "````markdown\n---")
+	if start < 0 {
+		t.Fatal("example not found in course-format.md")
+	}
+	rest := doc[start+len("````markdown\n"):]
+	end := strings.Index(rest, "\n````")
+	c, issues := Parse([]byte(rest[:end+1]))
+	if len(issues) != 0 {
+		t.Fatalf("the documented example has issues: %+v", issues)
+	}
+	if len(c.Modules) != 2 || c.Practice == nil || len(c.Concepts) != 2 {
+		t.Fatalf("example parsed into %d modules", len(c.Modules))
+	}
+}
