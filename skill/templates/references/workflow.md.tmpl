@@ -83,7 +83,8 @@ questions on the website, checked by themselves, no AI)?
 2. Read `<home>/projects/<id>/course.md` (the skeleton `project new` wrote), keep its frontmatter,
    set `practice`, then write the course exactly as `references/course-format.md` describes, in
    {{.A.You.Language}}, following `references/persona.md` and `references/commit-strategy.md`.
-   Reuse concept ids from `concepts list`.
+   Reuse concept ids from `concepts list`. Setup starts their branch at `baseSha`
+   (`git switch -c <branch> <baseSha>`), so every step matches the code they see.
 3. `shifu project compile --id <id>` and fix every issue until it prints `"ok": true`.
 4. `shifu project publish --id <id>` prints the URL.{{if .A.Website.OpenBrowser}} Open it for them
    (`open "<url>"` on macOS, `xdg-open "<url>"` on Linux).{{end}}
@@ -116,7 +117,9 @@ developer's repo and run only read-only checks (existing tests, check tasks).
    (`m2s3` is the third `## Step:` of the second `# Module:`), and its code in the reference clone
    (`shifu work info --id <project>`) or in `<home>/projects/<project>/reference.json`.
 2. Answer as their senior: short, concrete, citing the code. If the question shows the course was
-   unclear or wrong, say so and offer to fix the course and republish.
+   unclear or wrong, say so and offer to fix the course and republish. Fix steps in place; never
+   insert or remove a step (add one only at the end of a module): ticks, notes and answers are
+   stored by step position (`m2s3`).
 3. Save the answer under the step on the website: write it to a file in `<home>/tmp/`, then
    `shifu project qa --id <project> --step <step> --question "<question>" --answer-file <file>`.
 

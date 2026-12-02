@@ -84,7 +84,7 @@ sits inside a step, its code is shown between What and Why, in directive order.
 |---|---|---|
 | `@code <path>` | step, build mode | Show every change to `<path>` in this module's commit: a new file in full, a modified file as its diff hunks, a renamed file as `git mv` plus its changes. |
 | `@code <path>#<n>` | step, build mode | Show only hunk `n` (1-based, from `shifu project outline`) of that file. Use it to spread one file's changes over several steps. |
-| `@generated <path>` | step, build mode | A binary or generated file in the commit. The step must contain the command that produces it; it is never pasted. |
+| `@generated <path>` | step, build mode | A binary, or a text file a tool generates (a lockfile such as `package-lock.json` or `go.sum`). It covers the whole file, hunks included. The step must contain the command that produces it; it is never pasted. |
 | `@delete <path>` | step | The commit deletes this file; the page shows `git rm`. |
 | `@file <path>` | step, plan mode | The next fenced block is the whole new file. |
 | `@edit <path>` | step, plan mode | The next two fenced blocks are the text to find and its replacement. |
@@ -128,10 +128,11 @@ longer (still gone after rotation), and a dialog (blocks the form the user needs
 # Setup
 
 ```bash
-git switch main
-git pull
-git switch -c feat/login-inline-error
+git switch -c feat/login-inline-error 3f2a9c1
 ```
+
+`3f2a9c1` is the commit this course was built on, so every step matches the code you see. If
+`main` has moved on since, rebase onto it after the last step.
 
 # Module: Model the error as screen state
 

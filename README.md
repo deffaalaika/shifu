@@ -72,7 +72,8 @@ platform (`shifu-darwin-arm64.zip`, `shifu-darwin-amd64.zip`, `shifu-linux-amd64
 bash get-shifu.sh .
 ```
 
-If your machine does not allow downloaded binaries, build it with Go 1.25 or newer instead:
+Nothing in that folder is changed or deleted. If your machine does not allow downloaded binaries,
+build it with Go 1.26 or newer instead:
 
 ```bash
 bash get-shifu.sh --from-source
@@ -102,7 +103,8 @@ Some companies do not allow AI to write code. Birth asks, per repo:
 - **Plan mode**: shifu only reads your repo, plans the change and writes the course without
   running it first. After you commit, `/shifu verify` checks your work.
 
-In both modes your own repo is never changed by shifu.
+In both modes your own repo is never changed by shifu. A guard hook enforces this, and plan
+mode too: for a plan-mode repo Claude cannot make a clone or write code, even by mistake.
 
 ## The website
 

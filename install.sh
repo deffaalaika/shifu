@@ -36,7 +36,7 @@ fi
 if ! version="$("$dst/bin/shifu" version 2>/dev/null)"; then
   echo
   echo "   WARNING: the shifu binary does not run on this machine (blocked or wrong platform)."
-  echo "   With Go 1.25+ installed, build it yourself instead: bash get-shifu.sh --from-source --force"
+  echo "   With Go 1.26+ installed, build it yourself instead: bash get-shifu.sh --from-source --force"
   exit 1
 fi
 echo "   ok   $dst $(printf '%s' "$version" | tr -d '\n ' | sed 's/[{}"]//g')"
