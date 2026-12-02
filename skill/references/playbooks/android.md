@@ -25,6 +25,11 @@ read the repo notes first, and when they disagree, follow the repo and say so in
 - Always the wrapper: `./gradlew`. JDK from `gradle.properties` (`org.gradle.java.home`) or the
   toolchain; check `java -version` when the build complains about the JVM.
 - `local.properties` (`sdk.dir`) and other untracked files come from the profile's copy list.
+- Private repositories: if `settings.gradle(.kts)` reads credentials from `local.properties` (a
+  GitHub Packages or private Maven URL with `username`/`password`), the build only works with
+  that file copied in. Never print its values. If dependency resolution fails with 401 or 403,
+  stop and tell the developer which file and keys are missing; do not ask them to paste secrets
+  into the chat.
 - Targeted tasks, not `clean build`:
   - compile: `./gradlew :app:compileDebugKotlin` (or `compileDebugJavaWithJavac`)
   - unit tests: `./gradlew :feature:login:testDebugUnitTest --tests "*LoginViewModelTest*"`
@@ -55,6 +60,13 @@ read the repo notes first, and when they disagree, follow the repo and say so in
   `adb shell input keyevent KEYCODE_BACK`.
 - Crashes: `adb logcat -d -t 300 '*:E'`.
 - Stop the emulator when done: `adb emu kill`.
+
+## Library modules
+
+A library module has no launcher. Verify it through the app that hosts it (the repo's sample
+app, or the consumer app in another repo); if there is none, rely on its unit tests and say in
+the course which on-device check the developer should do. `adb shell monkey` answering "No
+activities found to run" is the evidence that an app has no launcher yet.
 
 ## Before and after screenshots
 
