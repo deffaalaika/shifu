@@ -347,3 +347,32 @@ func TestUpMovesToTheRequestedPort(t *testing.T) {
 		t.Fatal("old port still served")
 	}
 }
+
+func TestUpAdoptsARunningServerOfTheSameVersion(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the binary")
+	}
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("SHIFU_HOME", home)
+	bin := filepath.Join(t.TempDir(), "shifu")
+	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/shifu").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	p := freePort(t)
+	srv := exec.Command(bin, "serve", "--port", strconv.Itoa(p)) // as a login item would
+	srv.Env = append(os.Environ(), "SHIFU_HOME="+home)
+	if err := srv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Process.Kill()
+	for i := 0; i < 50; i++ {
+		if _, ok := healthy(p); ok {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	store.RemoveServerInfo() // its record is gone (for example removed by an older shifu down)
+	if u, err := Up(p, bin, "dev"); err != nil || !strings.Contains(u, strconv.Itoa(p)) {
+		t.Fatalf("Up next to a healthy server of the same version: %q, %v", u, err)
+	}
+}

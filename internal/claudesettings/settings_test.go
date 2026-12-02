@@ -49,3 +49,23 @@ func TestAddDirCreatesFile(t *testing.T) {
 		t.Fatalf("settings = %s", b)
 	}
 }
+
+func TestAddDirKeepsSymlinkAndText(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "dotfiles-settings.json")
+	os.WriteFile(real, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"a && b > c"}]}]}}`), 0o600)
+	link := filepath.Join(dir, "settings.json")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AddDir(link, "/x/.shifu"); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Lstat(link); fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("settings.json symlink was replaced by a file")
+	}
+	b, _ := os.ReadFile(real)
+	if !strings.Contains(string(b), `"a && b > c"`) || !strings.Contains(string(b), "/x/.shifu") {
+		t.Fatalf("settings rewritten wrongly:\n%s", b)
+	}
+}
