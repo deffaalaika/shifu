@@ -554,3 +554,45 @@ func rewriter(t []string) string {
 	}
 	return ""
 }
+
+// packageChange names a package-manager call that rewrites package.json or the lockfile
+// (installing from the lockfile as-is, npm ci or --frozen-lockfile, is fine).
+func packageChange(cmd []string) string {
+	if len(cmd) < 2 {
+		return ""
+	}
+	name := filepath.Base(cmd[0])
+	frozen := false
+	for _, a := range cmd[2:] {
+		if a == "--frozen-lockfile" || a == "--immutable" {
+			frozen = true
+		}
+	}
+	sub := cmd[1]
+	switch name {
+	case "npm":
+		switch sub {
+		case "install", "i", "add", "update", "up", "upgrade", "uninstall", "un", "remove", "rm":
+			return "npm " + sub
+		}
+	case "yarn":
+		switch sub {
+		case "add", "remove", "upgrade", "up":
+			return "yarn " + sub
+		case "install":
+			if !frozen {
+				return "yarn install"
+			}
+		}
+	case "pnpm":
+		switch sub {
+		case "add", "remove", "rm", "update", "up", "upgrade":
+			return "pnpm " + sub
+		case "install", "i":
+			if !frozen {
+				return "pnpm " + sub
+			}
+		}
+	}
+	return ""
+}

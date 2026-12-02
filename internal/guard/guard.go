@@ -124,6 +124,11 @@ func (c *checker) bash(cmd, cwd string, depth int) string {
 				return fmt.Sprintf("shifu: Gradle %s rewrites sources in the developer's repo (%s). Use the check variant instead (ktlintCheck, detekt without auto-correct).", task, root)
 			}
 		}
+		if pm := packageChange(stripWrappers(t)); pm != "" {
+			if root := c.protected(cwd); root != "" {
+				return fmt.Sprintf("shifu: `%s` can rewrite package.json or the lockfile in the developer's repo (%s). Install with `npm ci` or `--frozen-lockfile`, or put the dependency change in the course.", pm, root)
+			}
+		}
 		if tool := rewriter(t); tool != "" {
 			if root := c.protected(cwd); root != "" {
 				return fmt.Sprintf("shifu: %s rewrites files in the developer's repo (%s). Use its check mode, or put the change in the course.", tool, root)

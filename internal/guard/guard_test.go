@@ -243,3 +243,35 @@ func TestGuardPlanModeFromProfile(t *testing.T) {
 		})
 	}
 }
+
+func TestGuardPackageManagers(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	repo, _ := filepath.EvalSymlinks(t.TempDir())
+	gitInit(t, repo)
+	cases := map[string]bool{
+		"npm install":                    true,
+		"npm i left-pad":                 true,
+		"npm uninstall left-pad":         true,
+		"npm update":                     true,
+		"yarn add left-pad":              true,
+		"yarn install":                   true,
+		"pnpm add left-pad":              true,
+		"pnpm install":                   true,
+		"npm ci":                         false,
+		"npm test":                       false,
+		"npm run lint":                   false,
+		"yarn install --frozen-lockfile": false,
+		"yarn install --immutable":       false,
+		"pnpm install --frozen-lockfile": false,
+		"yarn test":                      false,
+		"pnpm run build":                 false,
+	}
+	for cmd, block := range cases {
+		t.Run(cmd, func(t *testing.T) {
+			r := Check(payload("Bash", map[string]string{"command": cmd}, repo), home)
+			if (r != "") != block {
+				t.Fatalf("blocked=%v (%q), want %v", r != "", r, block)
+			}
+		})
+	}
+}
