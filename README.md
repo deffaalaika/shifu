@@ -120,6 +120,8 @@ finished ones.
 - Notes per step, search across every project, and a page per concept showing every place you
   used it.
 - Keyboard: `j`/`k` next and previous step, `x` tick, `/` search, `?` help.
+- Labels follow the language in your profile (English and Indonesian so far); courses are
+  written in that language too.
 
 It is a single small Go binary serving plain HTML, CSS and JavaScript on `127.0.0.1` only, with no
 external requests. Data lives in `~/.shifu`.

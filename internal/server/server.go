@@ -46,6 +46,7 @@ func Handler(port int, version string) http.Handler {
 	mux.HandleFunc("GET /api/concepts", a.concepts)
 	mux.HandleFunc("GET /api/concepts/{id}", a.concept)
 	mux.HandleFunc("GET /api/search", a.search)
+	mux.HandleFunc("GET /api/settings", a.settings)
 	mux.HandleFunc("GET /files/{id}/{path...}", a.files)
 	static := http.FileServerFS(web.FS)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
@@ -281,6 +282,23 @@ func (a *api) search(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	serveFileJSON(w, p, "[]")
+}
+
+// settings tells the website which language to label itself in: the developer's profile
+// language when there is one.
+func (a *api) settings(w http.ResponseWriter, _ *http.Request) {
+	lang := "en"
+	if p, err := home.Path("profile", "answers.json"); err == nil {
+		var ans struct {
+			You struct {
+				Language string `json:"language"`
+			} `json:"you"`
+		}
+		if b, err := os.ReadFile(p); err == nil && json.Unmarshal(b, &ans) == nil && ans.You.Language != "" {
+			lang = ans.You.Language
+		}
+	}
+	writeJSON(w, map[string]string{"language": lang})
 }
 
 func (a *api) files(w http.ResponseWriter, r *http.Request) {

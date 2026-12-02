@@ -15,8 +15,8 @@
     <span>shifu</span>
   </a>
   <nav class="nav">
-    <a href="#/" data-nav="home">Projects</a>
-    <a href="#/concepts" data-nav="concepts">Concepts</a>
+    <a href="#/" data-nav="home" data-t="projects">Projects</a>
+    <a href="#/concepts" data-nav="concepts" data-t="concepts">Concepts</a>
   </nav>
   <form class="find" id="find" role="search">
     <input id="q" type="search" placeholder="Search steps and concepts" autocomplete="off" aria-label="Search">
@@ -26,17 +26,17 @@
 </header>
 <main id="app" tabindex="-1"><p class="loading">Loading</p></main>
 <dialog id="file" aria-labelledby="file-title">
-  <div class="dlg-head"><code id="file-title"></code><span><button id="file-copy" type="button">Copy file</button><button type="button" data-close>Close</button></span></div>
+  <div class="dlg-head"><code id="file-title"></code><span><button id="file-copy" type="button" data-t="copyFile">Copy file</button><button type="button" data-close data-t="close">Close</button></span></div>
   <div class="dlg-body"><div class="code"><table id="file-lines"></table></div></div>
 </dialog>
 <dialog id="help" aria-labelledby="help-title">
-  <div class="dlg-head"><strong id="help-title">Keyboard</strong><button type="button" data-close>Close</button></div>
+  <div class="dlg-head"><strong id="help-title" data-t="keyboard">Keyboard</strong><button type="button" data-close data-t="close">Close</button></div>
   <dl class="keys">
-    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next or previous step</dd></div>
-    <div><dt><kbd>x</kbd></dt><dd>Mark the current step done, or undo</dd></div>
-    <div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
-    <div><dt><kbd>g</kbd> <kbd>h</kbd></dt><dd>Back to projects</dd></div>
-    <div><dt><kbd>?</kbd></dt><dd>This list</dd></div>
+    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd data-t="keyMove">Next or previous step</dd></div>
+    <div><dt><kbd>x</kbd></dt><dd data-t="keyDone">Mark the current step done, or undo</dd></div>
+    <div><dt><kbd>/</kbd></dt><dd data-t="keySearch">Search</dd></div>
+    <div><dt><kbd>g</kbd> <kbd>h</kbd></dt><dd data-t="keyHome">Back to projects</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd data-t="keyHelp">This list</dd></div>
   </dl>
 </dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>

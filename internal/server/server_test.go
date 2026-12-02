@@ -267,3 +267,18 @@ func TestServeStartedDirectlyIsRecognized(t *testing.T) {
 		t.Fatalf("Up next to a running server: %q %v", url, err)
 	}
 }
+
+func TestSettingsLanguageFromProfile(t *testing.T) {
+	seed(t)
+	rec := do(t, "GET", "/api/settings", "", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"language":"en"`) {
+		t.Fatalf("default settings: %d %s", rec.Code, rec.Body)
+	}
+	home, _ := filepath.EvalSymlinks(os.Getenv("SHIFU_HOME"))
+	os.MkdirAll(filepath.Join(home, "profile"), 0o700)
+	os.WriteFile(filepath.Join(home, "profile", "answers.json"), []byte(`{"schema":1,"you":{"language":"id"}}`), 0o600)
+	rec = do(t, "GET", "/api/settings", "", nil)
+	if !strings.Contains(rec.Body.String(), `"language":"id"`) {
+		t.Fatalf("profile language not used: %s", rec.Body)
+	}
+}
