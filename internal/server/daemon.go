@@ -111,8 +111,10 @@ func Up(port int, exe, version string) (string, error) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		if _, ok := healthy(port); ok {
-			err := store.SaveServerInfo(store.ServerInfo{PID: pid, Port: port, Version: version, StartedAt: time.Now().UTC().Format(time.RFC3339)})
-			return url(port), err
+			if info, _ := store.LoadServerInfo(); info == nil { // an older binary does not write it
+				_ = store.SaveServerInfo(store.ServerInfo{PID: pid, Port: port, Version: version, StartedAt: time.Now().UTC().Format(time.RFC3339)})
+			}
+			return url(port), nil
 		}
 		time.Sleep(100 * time.Millisecond)
 	}

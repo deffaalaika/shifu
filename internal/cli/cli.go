@@ -24,19 +24,23 @@ type command struct {
 
 func commands() map[string]command {
 	return map[string]command{
-		"version":  {"print the shifu version", runVersion},
-		"help":     {"list commands", runHelp},
-		"project":  {"create, compile and publish courses", runProject},
-		"concepts": {"concepts explained across projects", runConcepts},
-		"serve":    {"run the website in the foreground", runServe},
-		"up":       {"start the website in the background (reuses a running one)", runUp},
-		"down":     {"stop the background website", runDown},
-		"status":   {"is the website running?", runStatus},
-		"open":     {"start the website and open it in the browser", runOpen},
-		"guard":    {"PreToolUse hook: block edits to the developer's repos and pushes", runGuard},
-		"detect":   {"inspect the machine or a repository", runDetect},
-		"doctor":   {"check that shifu can run here", runDoctor},
-		"work":     {"reference clones where Claude builds the task first", runWork},
+		"version":         {"print the shifu version", runVersion},
+		"help":            {"list commands", runHelp},
+		"project":         {"create, compile and publish courses", runProject},
+		"concepts":        {"concepts explained across projects", runConcepts},
+		"serve":           {"run the website in the foreground", runServe},
+		"up":              {"start the website in the background (reuses a running one)", runUp},
+		"down":            {"stop the background website", runDown},
+		"status":          {"is the website running?", runStatus},
+		"open":            {"start the website and open it in the browser", runOpen},
+		"guard":           {"PreToolUse hook: block edits to the developer's repos and pushes", runGuard},
+		"detect":          {"inspect the machine or a repository", runDetect},
+		"doctor":          {"check that shifu can run here", runDoctor},
+		"work":            {"reference clones where Claude builds the task first", runWork},
+		"profile":         {"check the birth answers", runProfile},
+		"skill":           {"render the personal skill", runSkill},
+		"claude-settings": {"adjust Claude Code settings for shifu", runClaudeSettings},
+		"autostart":       {"run the website at login", runAutostart},
 	}
 }
 

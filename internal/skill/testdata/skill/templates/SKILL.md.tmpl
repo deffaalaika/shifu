@@ -1,0 +1,8 @@
+---
+name: shifu
+description: Personal senior engineer for {{.A.You.Name}}.
+disable-model-invocation: true
+---
+Binary: {{.Bin}} — home {{.Home}} — port {{.Port}} — playbooks {{join .Playbooks ", "}}
+{{range .Repos}}- {{.Name}} ({{.Mode}}) notes: {{.NotesFile}}
+{{end}}

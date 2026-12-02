@@ -235,3 +235,35 @@ func TestUpStatusDown(t *testing.T) {
 		t.Fatalf("still running after Down: %+v", st)
 	}
 }
+
+func TestServeStartedDirectlyIsRecognized(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the binary")
+	}
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("SHIFU_HOME", home)
+	bin := filepath.Join(t.TempDir(), "shifu")
+	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/shifu").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	p := freePort(t)
+	cmd := exec.Command(bin, "serve", "--port", strconv.Itoa(p)) // as launchd or systemd would
+	cmd.Env = append(os.Environ(), "SHIFU_HOME="+home)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer cmd.Process.Kill()
+	for i := 0; i < 50; i++ {
+		if _, ok := healthy(p); ok {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	st, _ := Status()
+	if !st.Running || st.Port != p {
+		t.Fatalf("status of a directly started server = %+v", st)
+	}
+	if url, err := Up(p, bin, "dev"); err != nil || !strings.Contains(url, strconv.Itoa(p)) {
+		t.Fatalf("Up next to a running server: %q %v", url, err)
+	}
+}

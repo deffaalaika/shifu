@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -313,15 +314,25 @@ func Serve(port int, version string) error {
 	if _, err := fs.Stat(web.FS, "index.html"); err != nil {
 		return err
 	}
-	srv := &http.Server{
-		Addr:              fmt.Sprintf("127.0.0.1:%d", port),
-		Handler:           Handler(port, version),
-		ReadHeaderTimeout: 5 * time.Second,
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return err
 	}
+	srv := &http.Server{Handler: Handler(port, version), ReadHeaderTimeout: 5 * time.Second}
+	// Record ourselves, whoever started us (shifu up, launchd, systemd, a terminal).
+	if err := store.SaveServerInfo(store.ServerInfo{PID: os.Getpid(), Port: port, Version: version, StartedAt: time.Now().UTC().Format(time.RFC3339)}); err != nil {
+		l.Close()
+		return err
+	}
+	defer func() {
+		if info, err := store.LoadServerInfo(); err == nil && info != nil && info.PID == os.Getpid() {
+			store.RemoveServerInfo()
+		}
+	}()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	errc := make(chan error, 1)
-	go func() { errc <- srv.ListenAndServe() }()
+	go func() { errc <- srv.Serve(l) }()
 	select {
 	case err := <-errc:
 		return err
