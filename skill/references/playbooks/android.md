@@ -49,8 +49,11 @@ read the repo notes first, and when they disagree, follow the repo and say so in
   until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
   adb shell input keyevent 82
   ```
-  `ANDROID_SDK` is the SDK path from `shifu detect env`. Keep audio on (no `-no-audio`) when the
-  task plays media: without an audio device `MediaPlayer.setDataSource` fails.
+  `ANDROID_SDK` is the SDK path from `shifu detect env`.
+- Read the whole crash, not the first line: `adb logcat -d | grep -A30 "FATAL EXCEPTION"`, and the
+  system lines around it. For example `MediaPlayerService: Request requires
+  android.permission.INTERNET` explains a bare `setDataSource failed`: the merged manifest lacks a
+  permission that a library needs but does not declare.
 - Install and launch:
   ```bash
   ./gradlew :app:installDebug
