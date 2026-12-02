@@ -24,8 +24,10 @@ type command struct {
 
 func commands() map[string]command {
 	return map[string]command{
-		"version": {"print the shifu version", runVersion},
-		"help":    {"list commands", runHelp},
+		"version":  {"print the shifu version", runVersion},
+		"help":     {"list commands", runHelp},
+		"project":  {"create, compile and publish courses", runProject},
+		"concepts": {"concepts explained across projects", runConcepts},
 	}
 }
 
