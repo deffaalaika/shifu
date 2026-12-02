@@ -44,3 +44,16 @@ func TestRunHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestGuardCommand(t *testing.T) {
+	t.Setenv("SHIFU_HOME", t.TempDir())
+	var out, errb bytes.Buffer
+	code := Run([]string{"guard"}, strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"git push"},"cwd":"/"}`), &out, &errb)
+	if code != 2 || !strings.HasPrefix(errb.String(), "shifu:") {
+		t.Fatalf("exit %d stderr %q", code, errb.String())
+	}
+	errb.Reset()
+	if code := Run([]string{"guard"}, strings.NewReader("not json"), &out, &errb); code != 0 {
+		t.Fatalf("malformed payload exit %d", code)
+	}
+}

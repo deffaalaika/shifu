@@ -33,6 +33,7 @@ func commands() map[string]command {
 		"down":     {"stop the background website", runDown},
 		"status":   {"is the website running?", runStatus},
 		"open":     {"start the website and open it in the browser", runOpen},
+		"guard":    {"PreToolUse hook: block edits to the developer's repos and pushes", runGuard},
 	}
 }
 
