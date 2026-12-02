@@ -99,3 +99,24 @@ func TestCompileChecksPlanEditsAgainstTheRepo(t *testing.T) {
 		t.Fatalf("missing find text: exit %d %s", code, out)
 	}
 }
+
+func TestProjectNewTakesModeFromProfile(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("SHIFU_HOME", home)
+	os.MkdirAll(filepath.Join(home, "profile"), 0o700)
+	os.WriteFile(filepath.Join(home, "profile", "answers.json"), []byte(`{"schema":1,"repos":[{"name":"app","path":"/p","mode":"plan"}]}`), 0o600)
+	code, out, e := run(t, "project", "new", "--title", "T", "--repo", "app")
+	if code != 0 {
+		t.Fatalf("exit %d %s", code, e)
+	}
+	var created struct{ Course string }
+	decode(t, out, &created)
+	skeleton, _ := os.ReadFile(created.Course)
+	if !strings.Contains(string(skeleton), "mode: plan") {
+		t.Fatalf("mode not taken from the profile:\n%s", skeleton)
+	}
+	code, _, e = run(t, "project", "new", "--title", "T2", "--repo", "app", "--mode", "build")
+	if code != 1 || !strings.Contains(e, "plan mode") {
+		t.Fatalf("mismatching --mode accepted: exit %d %q", code, e)
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"github.com/deffaalaika/shifu/internal/fsx"
 	"github.com/deffaalaika/shifu/internal/gitx"
 	"github.com/deffaalaika/shifu/internal/pipeline"
+	"github.com/deffaalaika/shifu/internal/profile"
 	"github.com/deffaalaika/shifu/internal/reference"
 	"github.com/deffaalaika/shifu/internal/store"
 	"github.com/deffaalaika/shifu/internal/welcome"
@@ -109,6 +110,23 @@ func projectNew(e *env, args []string) int {
 	}
 	if *mode != "build" && *mode != "plan" {
 		return fail(e, "--mode must be build or plan")
+	}
+	// The profile decides each repo's mode (a company may forbid AI-written code); --mode
+	// may only repeat it.
+	modeSet := false
+	fs.Visit(func(f *flag.Flag) { modeSet = modeSet || f.Name == "mode" })
+	if p, err := answersPath(); err == nil {
+		if a, err := profile.Load(p); err == nil {
+			for _, r := range a.Repos {
+				if r.Name != *repo || r.Mode == "" {
+					continue
+				}
+				if modeSet && r.Mode != *mode {
+					return fail(e, "repo %s is in %s mode in your profile; drop --mode or change the profile with /shifu-setup edit repos", *repo, r.Mode)
+				}
+				*mode = r.Mode
+			}
+		}
 	}
 	id, dir, err := store.NewProject(*title, *mode, now())
 	if err != nil {

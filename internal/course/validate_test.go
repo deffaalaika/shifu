@@ -262,3 +262,17 @@ func TestCheckEdits(t *testing.T) {
 		t.Fatalf("ambiguous find text not reported: %+v", got)
 	}
 }
+
+func TestGeneratedCoversAllHunksOfAFile(t *testing.T) {
+	c, assets := setup(t)
+	ref := validRef()
+	// A.kt has two hunks; generated (like a lockfile) instead of shown
+	step(c, 0, 0).Directives = nil
+	d := step(c, 0, 1).Directives
+	step(c, 0, 1).Directives = append([]Directive{{Kind: "generated", Path: "A.kt"}}, d[1:]...)
+	for _, i := range Validate(c, ref, nil, assets) {
+		if i.Code == "uncovered" || i.Code == "duplicate" {
+			t.Fatalf("issue %+v", i)
+		}
+	}
+}
