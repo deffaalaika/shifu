@@ -104,6 +104,9 @@ func (v *validator) module(c *Course, m Module, repos map[string]bool) {
 	if c.Front.Mode == "plan" && blank(m.Commit.Message) {
 		v.add(m.Commit.Line, "commit-message", "plan mode: commit of module %q needs @message <subject>", m.Title)
 	}
+	if c.Front.Mode == "build" && !blank(m.Commit.Message) {
+		v.add(m.Commit.Line, "commit-message-build", "build mode: remove @message; the subject comes from the verified reference commit")
+	}
 }
 
 func (v *validator) directiveMode(mode string, d Directive) {

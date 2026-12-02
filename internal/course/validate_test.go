@@ -235,3 +235,30 @@ func TestValidatePlanMode(t *testing.T) {
 		t.Error("@edit with one fence not reported")
 	}
 }
+
+func TestValidateRejectsMessageInBuildMode(t *testing.T) {
+	c, assets := setup(t)
+	c.Modules[0].Commit.Message = "feat: something else"
+	if !hasCode(Validate(c, validRef(), nil, assets), "commit-message-build") {
+		t.Fatal("@message in build mode not reported")
+	}
+}
+
+func TestCheckEdits(t *testing.T) {
+	c, issues := Parse([]byte(planCourse))
+	if len(issues) != 0 {
+		t.Fatal(issues)
+	}
+	read := func(content string) func(repo, base, path string) (string, error) {
+		return func(repo, base, path string) (string, error) { return content, nil }
+	}
+	if got := CheckEdits(c, read("x\nold\ny\n")); len(got) != 0 {
+		t.Fatalf("unique find text reported: %+v", got)
+	}
+	if got := CheckEdits(c, read("x\ny\n")); !hasCode(got, "edit-find-missing") {
+		t.Fatalf("missing find text not reported: %+v", got)
+	}
+	if got := CheckEdits(c, read("old\nold\n")); !hasCode(got, "edit-find-ambiguous") {
+		t.Fatalf("ambiguous find text not reported: %+v", got)
+	}
+}
