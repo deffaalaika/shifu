@@ -131,3 +131,46 @@ func TestTokens(t *testing.T) {
 		t.Fatalf("tokens = %q", got)
 	}
 }
+
+func writeMeta(t *testing.T, home, id, mode string) {
+	t.Helper()
+	dir := filepath.Join(home, "projects", id)
+	os.MkdirAll(dir, 0o700)
+	os.WriteFile(filepath.Join(dir, "meta.json"), []byte(`{"id":"`+id+`","mode":"`+mode+`"}`), 0o600)
+}
+
+func TestGuardEnforcesPlanMode(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	writeMeta(t, home, "2026-12-02-plan", "plan")
+	writeMeta(t, home, "2026-12-02-build", "build")
+	cases := []struct {
+		name    string
+		payload []byte
+		block   bool
+	}{
+		{"write in a plan-mode clone", payload("Write", map[string]string{"file_path": filepath.Join(home, "work", "2026-12-02-plan", "app", "A.kt")}, "/"), true},
+		{"write in a build-mode clone", payload("Write", map[string]string{"file_path": filepath.Join(home, "work", "2026-12-02-build", "app", "A.kt")}, "/"), false},
+		{"course file of a plan project", payload("Write", map[string]string{"file_path": filepath.Join(home, "projects", "2026-12-02-plan", "course.md")}, "/"), false},
+		{"clone for a plan project", payload("Bash", map[string]string{"command": `"/opt/x/bin/shifu" work clone --id 2026-12-02-plan --repo app --path /p --base main`}, "/"), true},
+		{"clone for a build project", payload("Bash", map[string]string{"command": `"/opt/x/bin/shifu" work clone --id 2026-12-02-build --repo app --path /p --base main`}, "/"), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if blocked := Check(tc.payload, home) != ""; blocked != tc.block {
+				t.Fatalf("blocked=%v, want %v", blocked, tc.block)
+			}
+		})
+	}
+}
+
+func TestGuardFollowsGitDir(t *testing.T) {
+	f := setup(t)
+	p := payload("Bash", map[string]string{"command": "git --git-dir=" + filepath.Join(f.repo, ".git") + " --work-tree=" + f.repo + " commit -m x"}, f.other)
+	if Check(p, f.home) == "" {
+		t.Fatal("commit through --git-dir/--work-tree not blocked")
+	}
+	p = payload("Bash", map[string]string{"command": "git --git-dir " + filepath.Join(f.repo, ".git") + " reset --hard"}, f.other)
+	if Check(p, f.home) == "" {
+		t.Fatal("reset through --git-dir not blocked")
+	}
+}

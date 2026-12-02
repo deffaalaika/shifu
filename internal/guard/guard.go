@@ -52,7 +52,11 @@ func Check(raw []byte, shifuHome string) string {
 		if target == "" {
 			return ""
 		}
-		if root := c.protected(resolve(target, cwd)); root != "" {
+		resolved := resolve(target, cwd)
+		if r := c.planBlocked(resolved); r != "" {
+			return r
+		}
+		if root := c.protected(resolved); root != "" {
 			return msgWrite(root)
 		}
 	case p.ToolName == "Bash":
@@ -78,6 +82,9 @@ func (c *checker) bash(cmd, cwd string, depth int) string {
 				}
 			}
 			continue
+		}
+		if id := c.cloneForPlan(t); id != "" {
+			return fmt.Sprintf("shifu: project %s is in plan mode: no reference clone. Read the repo and write the course with @file or @edit.", id)
 		}
 		if cmd := stripWrappers(t); len(cmd) > 0 && (cmd[0] == "cd" || cmd[0] == "pushd") {
 			dir := "~"
@@ -108,7 +115,11 @@ func (c *checker) bash(cmd, cwd string, depth int) string {
 			}
 		}
 		for _, w := range writeTargets(t) {
-			if root := c.protected(resolve(w, cwd)); root != "" {
+			resolved := resolve(w, cwd)
+			if r := c.planBlocked(resolved); r != "" {
+				return r
+			}
+			if root := c.protected(resolved); root != "" {
 				return msgWrite(root)
 			}
 		}
@@ -121,6 +132,53 @@ func first(s []string, n int) []string {
 		return s[:n]
 	}
 	return s
+}
+
+// planBlocked explains why writing at path is refused because it lies in the reference
+// clone of a plan-mode project (plan mode: Claude writes no code, not even in a clone).
+func (c *checker) planBlocked(path string) string {
+	work := filepath.Join(c.home, "work") + string(filepath.Separator)
+	if !strings.HasPrefix(path, work) {
+		return ""
+	}
+	id, _, _ := strings.Cut(strings.TrimPrefix(path, work), string(filepath.Separator))
+	if c.mode(id) == "plan" {
+		return fmt.Sprintf("shifu: project %s is in plan mode: Claude writes no code, not even in a clone. Put the change in the course with @file or @edit.", id)
+	}
+	return ""
+}
+
+// mode reads a project's mode from its meta.json ("" when unknown).
+func (c *checker) mode(id string) string {
+	var m struct {
+		Mode string `json:"mode"`
+	}
+	b, err := os.ReadFile(filepath.Join(c.home, "projects", id, "meta.json"))
+	if err != nil || json.Unmarshal(b, &m) != nil {
+		return ""
+	}
+	return m.Mode
+}
+
+// cloneForPlan returns the project id when the segment runs `shifu work clone` for a
+// plan-mode project.
+func (c *checker) cloneForPlan(t []string) string {
+	cmd := stripWrappers(t)
+	if len(cmd) < 3 || filepath.Base(cmd[0]) != "shifu" || cmd[1] != "work" || cmd[2] != "clone" {
+		return ""
+	}
+	for i := 3; i < len(cmd); i++ {
+		id := ""
+		if v, ok := strings.CutPrefix(cmd[i], "--id="); ok {
+			id = v
+		} else if (cmd[i] == "--id" || cmd[i] == "-id") && i+1 < len(cmd) {
+			id = cmd[i+1]
+		}
+		if id != "" && c.mode(id) == "plan" {
+			return id
+		}
+	}
+	return ""
 }
 
 // protected returns the git work tree that path lies in when it is a developer repo, i.e.

@@ -258,21 +258,40 @@ func gitCall(t []string) (sub []string, dir string, ok bool) {
 	if len(t) == 0 || filepath.Base(t[0]) != "git" {
 		return nil, "", false
 	}
+	var workTree, gitDir string
+	defer func() {
+		// The repo is the work tree when given, else the folder holding the git dir.
+		switch {
+		case workTree != "":
+			dir = filepath.Join(dir, workTree)
+		case gitDir != "":
+			g := filepath.Join(dir, gitDir)
+			if filepath.Base(g) == ".git" {
+				g = filepath.Dir(g)
+			}
+			dir = g
+		}
+	}()
 	i := 1
 	for i < len(t) && strings.HasPrefix(t[i], "-") {
 		opt := t[i]
 		if gitOptsWithValue[opt] && i+1 < len(t) {
-			if opt == "-C" {
+			switch opt {
+			case "-C":
 				dir = filepath.Join(dir, t[i+1])
-			}
-			if opt == "--work-tree" {
-				dir = t[i+1]
+			case "--work-tree":
+				workTree = t[i+1]
+			case "--git-dir":
+				gitDir = t[i+1]
 			}
 			i += 2
 			continue
 		}
-		if strings.HasPrefix(opt, "--work-tree=") {
-			dir = strings.TrimPrefix(opt, "--work-tree=")
+		if v, ok := strings.CutPrefix(opt, "--work-tree="); ok {
+			workTree = v
+		}
+		if v, ok := strings.CutPrefix(opt, "--git-dir="); ok {
+			gitDir = v
 		}
 		i++
 	}
