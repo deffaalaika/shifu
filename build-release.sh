@@ -16,6 +16,12 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 cd "$ROOT"
 
+# The source archive comes from HEAD, the binaries from the working tree: they must match.
+if [ -z "${SHIFU_ALLOW_DIRTY:-}" ] && [ -n "$(git status --porcelain)" ]; then
+  echo "The working tree has uncommitted changes; commit them first (or set SHIFU_ALLOW_DIRTY=1 for a test build)." >&2
+  exit 1
+fi
+
 if [ -z "${SHIFU_SKIP_TESTS:-}" ]; then
   go test ./...
 fi

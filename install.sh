@@ -11,8 +11,10 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 dst="$DEST/shifu-setup"
 mkdir -p "$DEST"
 
+runs() { "$1/bin/shifu" version >/dev/null 2>&1; }
+
 if [ -e "$dst" ]; then
-  if diff -rq -x .DS_Store "$SRC/shifu-setup" "$dst" >/dev/null 2>&1; then
+  if diff -rq -x .DS_Store "$SRC/shifu-setup" "$dst" >/dev/null 2>&1 && runs "$dst"; then
     echo "   ok   $dst (already up to date)"
     exit 0
   fi

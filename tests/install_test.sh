@@ -14,7 +14,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) fail "unsupported OS" ;; esac
 case "$(uname -m)" in arm64|aarch64) arch=arm64 ;; *) arch=amd64 ;; esac
 
-SHIFU_SKIP_TESTS=1 bash "$ROOT/build-release.sh" v0.0.0-test "$WORK/dist" >/dev/null
+SHIFU_SKIP_TESTS=1 SHIFU_ALLOW_DIRTY=1 bash "$ROOT/build-release.sh" v0.0.0-test "$WORK/dist" >/dev/null
 for f in "shifu-$os-$arch.zip" shifu-source.tar.gz SHA256SUMS; do
   [ -f "$WORK/dist/$f" ] || fail "release lacks $f"
 done
@@ -66,7 +66,31 @@ if bash "$ROOT/get-shifu.sh" "$BAD" >"$WORK/out5" 2>&1; then
 fi
 grep -q "Checksum mismatch" "$WORK/out5" || { cat "$WORK/out5"; fail "no checksum message"; }
 
-# 6. build from source (needs Go, like the release build itself)
+# 6. a folder the user chose is never cleaned: their own src/ and shifu/ survive
+OWN="$WORK/own"
+mkdir -p "$OWN/src/my-app" "$OWN/shifu"
+echo keep >"$OWN/src/my-app/README"
+echo keep >"$OWN/shifu/notes.txt"
+cp "$WORK/dist/shifu-$os-$arch.zip" "$WORK/dist/SHA256SUMS" "$OWN/"
+(cd "$OWN" && bash "$ROOT/get-shifu.sh" . --force >"$WORK/out7" 2>&1) || { cat "$WORK/out7"; fail "install from . failed"; }
+[ -f "$OWN/src/my-app/README" ] || fail "get-shifu.sh deleted the user's src/"
+[ -f "$OWN/shifu/notes.txt" ] || fail "get-shifu.sh deleted the user's shifu/"
+
+# 7. updating from the same folder installs the new release, not a cached one
+SHIFU_SKIP_TESTS=1 SHIFU_ALLOW_DIRTY=1 bash "$ROOT/build-release.sh" v0.0.1-test "$WORK/dist2" >/dev/null
+UPD="$WORK/upd"
+mkdir -p "$UPD"
+(cd "$UPD" && SHIFU_RELEASE_BASE="file://$WORK/dist" bash "$ROOT/get-shifu.sh" --force >/dev/null 2>&1) || fail "first default-mode install failed"
+(cd "$UPD" && SHIFU_RELEASE_BASE="file://$WORK/dist2" bash "$ROOT/get-shifu.sh" --force >"$WORK/out8" 2>&1) || { cat "$WORK/out8"; fail "update failed"; }
+VER="$("$SKILL/bin/shifu" version)"
+grep -q '"v0.0.1-test"' <<<"$VER" || fail "update kept the old version: $VER"
+[ -z "$(ls -A "$UPD")" ] || fail "default mode left files in the working folder: $(ls -A "$UPD")"
+
+# 8. unknown options are refused, not taken as the folder
+if bash "$ROOT/get-shifu.sh" --frce >"$WORK/out9" 2>&1; then fail "unknown option accepted"; fi
+grep -q "Unknown option" "$WORK/out9" || { cat "$WORK/out9"; fail "no unknown-option message"; }
+
+# 9. build from source (needs Go, like the release build itself)
 export HOME="$WORK/home2"
 mkdir -p "$HOME"
 SRCDL="$WORK/srcdl"
