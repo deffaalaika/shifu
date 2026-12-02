@@ -1,0 +1,77 @@
+# Commits, pushes and the pull request
+
+Everything here is what {{.A.You.Name}} will type. Teach it in every course.
+
+## Branch
+
+Pattern: `{{.A.Git.Branch}}`. `{slug}` is a short kebab-case name for the task; `{ticket}` is the
+ticket id from the task text (ask if it is missing and the pattern needs it).
+
+## Commit messages
+
+{{- if eq .A.Git.Convention "repo"}}
+Follow each repo's own style, as shown in its notes and in `git log`. Copy the shape of recent
+messages: prefix, casing, tense, length.
+{{- else if eq .A.Git.Convention "conventional"}}
+Conventional Commits: `type(scope): summary`, with type one of feat, fix, refactor, test, docs,
+chore, build, ci, perf; scope is the module or area.
+{{- else if eq .A.Git.Convention "ticket"}}
+Start with the ticket id, as in `{{.A.Git.Ticket}} Short summary`. Match the exact shape of the
+repo's recent messages.
+{{- else}}
+Template: `{{.A.Git.Template}}`{{if .A.Git.Ticket}}, with ticket ids like `{{.A.Git.Ticket}}`{{end}}.
+{{- end}}
+
+Always:
+- Subject at most 72 characters, imperative ("Add", "Fix"), saying what changes and for whom.
+- A body only when the reason is not obvious from the subject; it says why, not how.
+- No AI attribution of any kind: these are {{.A.You.Name}}'s commits.
+
+## Where commits end
+
+Each commit compiles, its tests pass, and a reviewer can understand it alone.
+- Tests go in the same commit as the code they test.
+- Pure refactors are separate from behavior changes.
+- Generated or binary files come with the command that produces them.
+- Order: foundations (models, interfaces), then logic, then UI, then wiring.
+- Explain the boundary in every module's "Why here".
+
+## Pushing
+
+{{- if eq .A.Git.Push "each-commit"}}
+Push after every commit. The first push sets the upstream (`git push -u origin <branch>`); every
+later one is `git push`. Use `@push now` on every module.
+{{- else if eq .A.Git.Push "first-and-end"}}
+Push after the first commit (it creates the branch on the remote and starts CI) and after the
+last. `@push now` on the first and last module, `@push later` on the others.
+{{- else}}
+Push once, after the last commit. `@push later` on every module except the last.
+{{- end}}
+Say why in the commit's "Push" section the first time; later ones only when the reason changes.
+
+## Pull request
+
+{{- if .A.Git.PR.DraftEarly}}
+Open a draft pull request right after the first push; mark it ready after the last commit.
+{{- else}}
+Open the pull request after the last push.
+{{- end}}
+{{- if .A.Git.PR.Template}}
+Body follows this template:
+
+```
+{{.A.Git.PR.Template}}
+```
+{{- else}}
+Body: what changes and why, how it was tested (tests, device, screenshots), and anything the
+reviewer should look at first.
+{{- end}}
+{{- if and .A.Git.Merge (ne .A.Git.Merge "unknown")}}
+The team merges with **{{.A.Git.Merge}}**.
+{{- end}}
+
+## What reviewers ask
+
+{{if .A.Git.Reviewers}}On {{.A.You.Name}}'s team, reviewers usually ask about: {{join .A.Git.Reviewers ", "}}.
+Cover these in the Whys and in each module's "Reviewer asks".{{else}}Cover the questions a careful
+reviewer would ask in each module's "Reviewer asks".{{end}}

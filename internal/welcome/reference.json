@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "repos": {
+    "greeter": {
+      "base": "ac70d26ead4474edf0f5a85dc42b922c9546213f",
+      "commits": [
+        {
+          "sha": "59f3c4c802376658f5e65038b110c777a4435e87",
+          "subject": "feat: add a greeting for the home screen",
+          "files": [
+            {
+              "path": "src/main/kotlin/Greeting.kt",
+              "status": "added",
+              "lang": "kotlin",
+              "new": "/** Builds the line shown at the top of the home screen. */\nfun greeting(name: String): String = \"Hi $name\"\n"
+            }
+          ]
+        },
+        {
+          "sha": "cdb6d21282f158139f835c2b76031885fbb8febb",
+          "subject": "feat: greet politely and handle blank names",
+          "files": [
+            {
+              "path": "src/main/kotlin/Greeting.kt",
+              "status": "modified",
+              "lang": "kotlin",
+              "old": "/** Builds the line shown at the top of the home screen. */\nfun greeting(name: String): String = \"Hi $name\"\n",
+              "new": "/** Builds the line shown at the top of the home screen. */\nfun greeting(name: String): String {\n    val trimmed = name.trim()\n    return if (trimmed.isEmpty()) \"Welcome\" else \"Welcome, $trimmed\"\n}\n",
+              "hunks": [
+                {
+                  "oldStart": 1,
+                  "oldLines": 2,
+                  "newStart": 1,
+                  "newLines": 5,
+                  "lines": [
+                    {
+                      "op": 32,
+                      "text": "/** Builds the line shown at the top of the home screen. */"
+                    },
+                    {
+                      "op": 45,
+                      "text": "fun greeting(name: String): String = \"Hi $name\""
+                    },
+                    {
+                      "op": 43,
+                      "text": "fun greeting(name: String): String {"
+                    },
+                    {
+                      "op": 43,
+                      "text": "    val trimmed = name.trim()"
+                    },
+                    {
+                      "op": 43,
+                      "text": "    return if (trimmed.isEmpty()) \"Welcome\" else \"Welcome, $trimmed\""
+                    },
+                    {
+                      "op": 43,
+                      "text": "}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "path": "src/test/kotlin/GreetingTest.kt",
+              "status": "added",
+              "lang": "kotlin",
+              "new": "import kotlin.test.Test\nimport kotlin.test.assertEquals\n\nclass GreetingTest {\n    @Test\n    fun `blank names get a plain welcome`() {\n        assertEquals(\"Welcome\", greeting(\"  \"))\n    }\n\n    @Test\n    fun `names are trimmed`() {\n        assertEquals(\"Welcome, Ana\", greeting(\" Ana \"))\n    }\n}\n"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

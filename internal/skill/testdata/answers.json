@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "you": {
+    "name": "Deffa",
+    "roles": ["android"],
+    "level": "senior",
+    "stack": ["kotlin", "compose", "java"],
+    "language": "id",
+    "tone": "casual",
+    "depth": "adaptive",
+    "growth": ["testing", "architecture"]
+  },
+  "rules": {
+    "aiWritesCode": "yes",
+    "shareScreens": true,
+    "device": { "prefer": "emulator", "emulator": "headless", "avd": "Pixel_9_Pro_Fold" },
+    "never": ["publish artifacts"]
+  },
+  "git": {
+    "branch": "feat/{slug}",
+    "convention": "custom",
+    "template": "[{ticket}] {type}: {summary}",
+    "ticket": "QRCC-123",
+    "push": "each-commit",
+    "pr": { "draftEarly": false, "template": "" },
+    "merge": "squash",
+    "reviewers": ["naming", "tests"]
+  },
+  "repos": [
+    {
+      "name": "app",
+      "path": "/Users/dev/AndroidStudioProjects/app",
+      "playbook": "android",
+      "base": "develop",
+      "mode": "build",
+      "copy": ["local.properties"],
+      "commands": { "build": "./gradlew :app:assembleDebug", "test": "./gradlew :app:testDebugUnitTest", "lint": "./gradlew ktlintCheck", "run": "" },
+      "dependsOn": []
+    }
+  ],
+  "website": { "port": 4747, "autostart": false, "openBrowser": true }
+}

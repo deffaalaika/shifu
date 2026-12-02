@@ -1,0 +1,133 @@
+package guard
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func gitInit(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+}
+
+type fixture struct {
+	home  string // as given (may be an unresolved /var/... path on macOS)
+	repo  string // developer repo, unresolved path
+	clone string // reference clone inside home, resolved path
+	other string // plain folder, no git
+}
+
+func setup(t *testing.T) fixture {
+	t.Helper()
+	home := t.TempDir()
+	repo := filepath.Join(t.TempDir(), "app")
+	gitInit(t, repo)
+	resolvedHome, _ := filepath.EvalSymlinks(home)
+	clone := filepath.Join(resolvedHome, "work", "2026-12-02-x", "app")
+	gitInit(t, clone)
+	other := t.TempDir()
+	return fixture{home: home, repo: repo, clone: clone, other: other}
+}
+
+func payload(tool string, input map[string]string, cwd string) []byte {
+	b, _ := json.Marshal(map[string]any{"tool_name": tool, "tool_input": input, "cwd": cwd})
+	return b
+}
+
+func TestGuard(t *testing.T) {
+	f := setup(t)
+	bash := func(cmd, cwd string) []byte { return payload("Bash", map[string]string{"command": cmd}, cwd) }
+	cases := []struct {
+		name    string
+		payload []byte
+		block   bool
+	}{
+		{"edit in developer repo", payload("Edit", map[string]string{"file_path": filepath.Join(f.repo, "a.kt")}, f.other), true},
+		{"write new file in new dir of repo", payload("Write", map[string]string{"file_path": filepath.Join(f.repo, "new", "dir", "b.kt")}, f.other), true},
+		{"relative edit from repo cwd", payload("Edit", map[string]string{"file_path": "src/a.kt"}, f.repo), true},
+		{"notebook in repo", payload("NotebookEdit", map[string]string{"notebook_path": filepath.Join(f.repo, "n.ipynb")}, f.other), true},
+		{"edit in reference clone", payload("Edit", map[string]string{"file_path": filepath.Join(f.clone, "a.kt")}, f.other), false},
+		{"write course file in home", payload("Write", map[string]string{"file_path": filepath.Join(f.home, "projects", "x", "course.md")}, f.repo), false},
+		{"write outside repos", payload("Write", map[string]string{"file_path": filepath.Join(f.other, "notes.md")}, f.other), false},
+		{"read tool", payload("Read", map[string]string{"file_path": filepath.Join(f.repo, "a.kt")}, f.repo), false},
+		{"git status in repo", bash("git status --porcelain", f.repo), false},
+		{"git log in repo", bash("git log --oneline -5", f.repo), false},
+		{"git commit in repo", bash("git commit -m x", f.repo), true},
+		{"git commit in clone", bash("git commit -m 'feat: x'", f.clone), false},
+		{"git push in clone", bash("git push origin HEAD", f.clone), true},
+		{"git push anywhere", bash("git push", f.other), true},
+		{"cd into repo then reset", bash("cd "+f.repo+" && git reset --hard", f.other), true},
+		{"git -C repo checkout", bash("git -C "+f.repo+" checkout -b x", f.other), true},
+		{"git -C clone checkout", bash("git -C "+f.clone+" checkout -b shifu/x", f.other), false},
+		{"bash -c add in repo", bash(`bash -c "git add ."`, f.repo), true},
+		{"redirect into repo", bash("echo x > "+filepath.Join(f.repo, "a.txt"), f.other), true},
+		{"redirect into clone", bash("echo x > "+filepath.Join(f.clone, "a.txt"), f.other), false},
+		{"sed -i in repo", bash("sed -i '' 's/a/b/' "+filepath.Join(f.repo, "f.kt"), f.other), true},
+		{"rm in repo", bash("rm -rf "+filepath.Join(f.repo, "build"), f.other), true},
+		{"gradle format in repo", bash("./gradlew :app:ktlintFormat", f.repo), true},
+		{"gradle test in repo", bash("./gradlew :app:testDebugUnitTest", f.repo), false},
+		{"gradle format in clone", bash("./gradlew ktlintFormat", f.clone), false},
+		{"branch delete in repo", bash("git branch -D old", f.repo), true},
+		{"branch list in repo", bash("git branch -a", f.repo), false},
+		{"stash list", bash("git stash list", f.repo), false},
+		{"bare stash", bash("git stash", f.repo), true},
+		{"heredoc into home", bash("cat <<'EOF' > "+filepath.Join(f.home, "projects", "x", "a.md")+"\ngit push origin main\nEOF", f.repo), false},
+		{"adb screencap into home", bash("adb exec-out screencap -p > "+filepath.Join(f.home, "projects", "x", "assets", "after.png"), f.repo), false},
+		{"subshell commit in repo", bash("(cd "+f.repo+" && git commit -am x)", f.other), true},
+		{"env wrapper commit", bash("GIT_AUTHOR_NAME=x git commit -m y", f.repo), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reason := Check(tc.payload, f.home)
+			if blocked := reason != ""; blocked != tc.block {
+				t.Fatalf("blocked=%v (reason %q), want %v", blocked, reason, tc.block)
+			}
+			if tc.block && !strings.HasPrefix(reason, "shifu:") {
+				t.Fatalf("reason %q must start with shifu:", reason)
+			}
+		})
+	}
+}
+
+func TestGuardMalformedPayloadAllows(t *testing.T) {
+	if r := Check([]byte("{not json"), t.TempDir()); r != "" {
+		t.Fatalf("malformed payload blocked: %q", r)
+	}
+}
+
+func TestSplitCommands(t *testing.T) {
+	got := splitCommands(`a && b || c; d | e "x && y" $(f) ` + "`g`")
+	want := []string{"a ", " b ", " c", " d ", ` e "x && y" `, "f", " ", "g"}
+	var trimmed []string
+	for _, s := range got {
+		if strings.TrimSpace(s) != "" {
+			trimmed = append(trimmed, strings.TrimSpace(s))
+		}
+	}
+	var w []string
+	for _, s := range want {
+		if strings.TrimSpace(s) != "" {
+			w = append(w, strings.TrimSpace(s))
+		}
+	}
+	if strings.Join(trimmed, "|") != strings.Join(w, "|") {
+		t.Fatalf("split = %q, want %q", trimmed, w)
+	}
+}
+
+func TestTokens(t *testing.T) {
+	got := tokens(`git commit -m "a b" 'c d' e\ f`)
+	want := []string{"git", "commit", "-m", "a b", "c d", "e f"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("tokens = %q", got)
+	}
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>shifu</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/" aria-label="shifu home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="6" fill="#e4573d"/><path d="M21.5 9.5c-1.6-1.2-3.4-1.8-5.4-1.8-3.1 0-5.3 1.7-5.3 4.2 0 5.6 10.9 3.4 10.9 8.6 0 2.6-2.4 4.2-5.6 4.2-2.3 0-4.4-.8-6-2.3" fill="none" stroke="#fbeee9" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <span>shifu</span>
+  </a>
+  <nav class="nav">
+    <a href="#/" data-nav="home" data-t="projects">Projects</a>
+    <a href="#/concepts" data-nav="concepts" data-t="concepts">Concepts</a>
+  </nav>
+  <form class="find" id="find" role="search">
+    <input id="q" type="search" placeholder="Search steps and concepts" autocomplete="off" aria-label="Search">
+    <kbd>/</kbd>
+  </form>
+  <span id="save" class="save" aria-live="polite"></span>
+</header>
+<main id="app" tabindex="-1"><p class="loading">Loading</p></main>
+<dialog id="file" aria-labelledby="file-title">
+  <div class="dlg-head"><code id="file-title"></code><span><button id="file-copy" type="button" data-t="copyFile">Copy file</button><button type="button" data-close data-t="close">Close</button></span></div>
+  <div class="dlg-body"><div class="code"><table id="file-lines"></table></div></div>
+</dialog>
+<dialog id="help" aria-labelledby="help-title">
+  <div class="dlg-head"><strong id="help-title" data-t="keyboard">Keyboard</strong><button type="button" data-close data-t="close">Close</button></div>
+  <dl class="keys">
+    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd data-t="keyMove">Next or previous step</dd></div>
+    <div><dt><kbd>x</kbd></dt><dd data-t="keyDone">Mark the current step done, or undo</dd></div>
+    <div><dt><kbd>/</kbd></dt><dd data-t="keySearch">Search</dd></div>
+    <div><dt><kbd>g</kbd> <kbd>h</kbd></dt><dd data-t="keyHome">Back to projects</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd data-t="keyHelp">This list</dd></div>
+  </dl>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>
