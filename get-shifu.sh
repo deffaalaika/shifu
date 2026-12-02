@@ -71,7 +71,9 @@ else
   info "Building from source"
   mkdir src
   tar -xzf "$ASSET" -C src --strip-components=1
-  version="v$(tar -tzf "$ASSET" | head -1 | cut -d/ -f1 | sed 's/^shifu-//')"
+  # awk reads the whole listing: `head -1` would close the pipe early and GNU tar then fails
+  # with "write error", which pipefail turns into an abort.
+  version="v$(tar -tzf "$ASSET" | awk -F/ 'NR == 1 { print $1 }' | sed 's/^shifu-//')"
   mkdir -p shifu/shifu-setup/bin
   cp src/install.sh shifu/
   cp -R src/skill/. shifu/shifu-setup/
