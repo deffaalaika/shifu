@@ -164,14 +164,14 @@
   function codeRows(rows) {
     return '<div class="code"><table><tbody>' + rows.map((r) => {
       const cls = r.op === '+' ? 'add' : r.op === '-' ? 'del' : '';
-      return '<tr class="' + cls + '"><td class="ln">' + (r.old || '') + '</td><td class="ln">' + (r.new || '') +
+      return '<tr class="' + cls + '"><td class="lnum">' + (r.old || '') + '</td><td class="lnum">' + (r.new || '') +
         '</td><td class="mk">' + (r.op === ' ' ? '' : esc(r.op)) + '</td><td class="src">' + (r.html || ' ') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
 
   function fileRows(lines) {
     return '<div class="code"><table><tbody>' + lines.map((l, i) =>
-      '<tr><td class="ln">' + (i + 1) + '</td><td class="src">' + (l || ' ') + '</td></tr>').join('') + '</tbody></table></div>';
+      '<tr><td class="lnum">' + (i + 1) + '</td><td class="src">' + (l || ' ') + '</td></tr>').join('') + '</tbody></table></div>';
   }
 
   function block(b, p) {
@@ -237,10 +237,10 @@
     const chips = (s.concepts || []).map((c) =>
       '<a class="chip' + (seen.has(c) ? ' seen' : '') + '" href="#/c/' + enc(c) + '"' + (seen.has(c) ? ' title="You met this in another project"' : '') + '>' + esc(conceptTitle(c, p)) + '</a>').join('');
     return '<div class="step" id="' + esc(s.id) + '" data-step="' + esc(s.id) + '">' +
-      '<div class="sh"><button class="seal" type="button" data-done="' + esc(s.id) + '" aria-pressed="false" aria-label="Mark step ' + label + ' done">' + sealSVG + '</button>' +
+      '<div class="step-head"><button class="seal" type="button" data-done="' + esc(s.id) + '" aria-pressed="false" aria-label="Mark step ' + label + ' done">' + sealSVG + '</button>' +
       '<h3><span class="num">' + label + '</span>' + esc(s.title) + '</h3></div>' +
-      '<div class="sb">' + part('What', s.whatHtml) + '</div>' + blocks +
-      '<div class="sb">' + part('Why', s.whyHtml, 'why') + part('Check', s.verifyHtml) + part('Watch out', s.watchHtml, 'watch') + '</div>' +
+      '<div class="step-body">' + part('What', s.whatHtml) + '</div>' + blocks +
+      '<div class="step-body">' + part('Why', s.whyHtml, 'why') + part('Check', s.verifyHtml) + part('Watch out', s.watchHtml, 'watch') + '</div>' +
       '<div class="foot">' + chips + '<span class="sp"></span>' +
       '<button class="btn quiet" type="button" data-notes="' + esc(s.id) + '">' + (note ? 'Your notes' : 'Add a note') + '</button>' +
       '<button class="btn quiet" type="button" data-ask="' + esc(s.id) + '">Ask senior</button></div>' +
@@ -568,7 +568,7 @@
     const f = cur && cur.p.files[ref];
     if (!f) return;
     document.getElementById('file-title').textContent = f.path;
-    document.getElementById('file-lines').innerHTML = '<tbody>' + f.lines.map((l, i) => '<tr><td class="ln">' + (i + 1) + '</td><td class="src">' + (l || ' ') + '</td></tr>').join('') + '</tbody>';
+    document.getElementById('file-lines').innerHTML = '<tbody>' + f.lines.map((l, i) => '<tr><td class="lnum">' + (i + 1) + '</td><td class="src">' + (l || ' ') + '</td></tr>').join('') + '</tbody>';
     document.getElementById('file-copy').onclick = () => copy(f.text, 'File copied');
     fileDlg.showModal();
   }
