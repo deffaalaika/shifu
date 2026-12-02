@@ -28,6 +28,11 @@ func commands() map[string]command {
 		"help":     {"list commands", runHelp},
 		"project":  {"create, compile and publish courses", runProject},
 		"concepts": {"concepts explained across projects", runConcepts},
+		"serve":    {"run the website in the foreground", runServe},
+		"up":       {"start the website in the background (reuses a running one)", runUp},
+		"down":     {"stop the background website", runDown},
+		"status":   {"is the website running?", runStatus},
+		"open":     {"start the website and open it in the browser", runOpen},
 	}
 }
 
