@@ -140,12 +140,12 @@ Run after installing a newer base (`get-shifu.sh --force`):
 ```bash
 shifu profile check
 shifu skill render
-shifu down
-shifu up --port <port>
 ```
 
-If autostart is enabled, also run `shifu autostart enable --port <port>` so the login item
-starts the new binary. Summarize what changed (new base version, files rewritten). Answers,
+Then restart the website on the new binary: if autostart is enabled,
+`shifu autostart enable --port <port>` (it reloads the login item; do not use `shifu down` there,
+the login item would restart the old server at once). Otherwise `shifu down`, then
+`shifu up --port <port>`. Summarize what changed (new base version, files rewritten). Answers,
 lessons, repo notes and `custom.md` are kept.
 
 ## Edit
@@ -153,6 +153,11 @@ lessons, repo notes and `custom.md` are kept.
 `/shifu-setup edit <section>` with section one of `you`, `rules`, `repos`, `git`, `lessons`,
 `website`: load answers.json, ask only that section with the current values as defaults, save,
 then `shifu profile check` and `shifu skill render`.
+
+- After `edit rules`: if `rules.aiWritesCode` changed, ask whether every repo's `mode` should
+  follow it (`no` is plan, `yes` is build). The repos' modes are what the skill acts on.
+- After `edit website`: if autostart is now on, `shifu autostart enable --port <port>`; if it was
+  on and is now off, `shifu autostart disable`, then `shifu down` and `shifu up --port <port>`.
 
 ## Add a repo
 

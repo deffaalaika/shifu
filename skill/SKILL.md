@@ -30,9 +30,10 @@ skill is `~/.shifu/profile/answers.json`.
 
 ## Routing
 
-- **empty** - if `~/.shifu/profile/answers.json` does not exist: birth, follow
-  `references/birth.md` from the start. If it exists: run the `status` checks, summarize in a
-  few lines, and offer `update`, `edit <section>` or `add-repo <path>` in one question.
+- **empty** - if `~/.shifu/profile/answers.json` or `~/.claude/skills/shifu/SKILL.md` is
+  missing, birth has not finished: follow `references/birth.md`, skipping the sections already
+  saved in answers.json (rule 6). Otherwise run the `status` checks, summarize in a few lines, and
+  offer `update`, `edit <section>` or `add-repo <path>` in one question.
 - **update** - the base was updated: `references/birth.md`, section "Update".
 - **edit <section>** - redo one interview section: `references/birth.md`, section "Edit".
 - **add-repo <path>** - `references/birth.md`, section "Add a repo".

@@ -59,8 +59,8 @@ read the repo notes first, and when they disagree, follow the repo and say so in
   ./gradlew :app:installDebug
   adb shell monkey -p <applicationId> -c android.intent.category.LAUNCHER 1
   ```
-- Navigate: `adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml <home>/projects/<id>/assets/`
-  to find bounds, then `adb shell input tap <x> <y>`, `adb shell input text '<text>'`,
+- Navigate: `adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml <shifu home>/tmp/`
+  to find bounds (not into `assets/`: everything there is published on the website), then `adb shell input tap <x> <y>`, `adb shell input text '<text>'`,
   `adb shell input keyevent KEYCODE_BACK`.
 - Crashes: `adb logcat -d -t 300 '*:E'`.
 - Stop the emulator when done: `adb emu kill`.

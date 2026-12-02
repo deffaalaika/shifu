@@ -44,7 +44,8 @@ every line.
     ### Watch out                  optional
   ## Commit                        required, after the steps
     @push now | @push later        required
-    @message <subject>             plan mode only (build mode takes the reference subject)
+    @message <subject>             plan mode only (build mode rejects it: the subject
+                                   comes from the verified reference commit)
     ### Why here                   required
     ### Push                       optional: why push now or later
   ## Reviewer asks                 optional
@@ -75,13 +76,15 @@ repos:
 
 ## Directives
 
-Each directive sits on its own line, outside code fences.
+Each directive sits on its own line, outside code fences. Headings and directives stay exactly as
+shown, in English; only the text under them is in the developer's language. Wherever a directive
+sits inside a step, its code is shown between What and Why, in directive order.
 
 | Directive | Where | Meaning |
 |---|---|---|
-| `@code <path>` | step | Show every change to `<path>` in this module's commit: a new file in full, a modified file as its diff hunks, a renamed file as `git mv` plus its changes. |
-| `@code <path>#<n>` | step | Show only hunk `n` (1-based, from `shifu project outline`) of that file. Use it to spread one file's changes over several steps. |
-| `@generated <path>` | step | A binary or generated file in the commit. The step must contain the command that produces it; it is never pasted. |
+| `@code <path>` | step, build mode | Show every change to `<path>` in this module's commit: a new file in full, a modified file as its diff hunks, a renamed file as `git mv` plus its changes. |
+| `@code <path>#<n>` | step, build mode | Show only hunk `n` (1-based, from `shifu project outline`) of that file. Use it to spread one file's changes over several steps. |
+| `@generated <path>` | step, build mode | A binary or generated file in the commit. The step must contain the command that produces it; it is never pasted. |
 | `@delete <path>` | step | The commit deletes this file; the page shows `git rm`. |
 | `@file <path>` | step, plan mode | The next fenced block is the whole new file. |
 | `@edit <path>` | step, plan mode | The next two fenced blocks are the text to find and its replacement. |
@@ -89,7 +92,7 @@ Each directive sits on its own line, outside code fences.
 | `@screen <file> <caption>` | Overview, Setup | A screenshot from the project's `assets/` folder. |
 | `@repo <name>` | module | The repo this module's commit belongs to (multi-repo tasks). |
 | `@push now` / `@push later` | commit | Push after this commit or not. The last module of each repo must push. |
-| `@message <subject>` | commit | The commit subject (required in plan mode). |
+| `@message <subject>` | commit, plan mode | The commit subject (required in plan mode, rejected in build mode). |
 
 Build-mode rules the compiler enforces: modules map one-to-one to the reference commits of their
 repo, in order; every hunk of every commit is shown exactly once (a file-level `@code` covers all
@@ -175,6 +178,7 @@ The first push creates the branch on the remote, so CI starts checking early.
 Add `passwordError`, set it when login fails and clear it when the password changes.
 
 @code app/src/main/java/com/example/login/LoginViewModel.kt
+@code app/src/test/java/com/example/login/LoginViewModelTest.kt
 
 ### Why
 
@@ -247,9 +251,10 @@ A hot flow that always holds a current value; new collectors get it immediately.
 ## Plan mode
 
 When the repo's mode is `plan`, there are no reference commits. Use `@file` and `@edit` with
-fenced blocks copied exactly from the current files (the find block must occur once in the
-file), add `@message` to every commit, and say in the Overview that the steps are not
-pre-verified and how the developer can check them (`/shifu verify`).
+fenced blocks copied exactly from the base (`git show origin/<base>:<path>`), add `@message` to
+every commit, and say in the Overview that the steps are not pre-verified and how the developer
+can check them (`/shifu verify`). Compile with `--repo-path <repo>=<path>` so every find block is
+checked to occur exactly once at that point.
 
 ````markdown
 ## Step: Make the greeting polite
