@@ -49,7 +49,8 @@ read the repo notes first, and when they disagree, follow the repo and say so in
   until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
   adb shell input keyevent 82
   ```
-  `ANDROID_SDK` is the SDK path from `shifu detect env`.
+  `ANDROID_SDK` is the SDK path from `shifu detect env`. Keep audio on (no `-no-audio`) when the
+  task plays media: without an audio device `MediaPlayer.setDataSource` fails.
 - Install and launch:
   ```bash
   ./gradlew :app:installDebug
@@ -75,6 +76,9 @@ Only when the task changes something visible, and only if the profile allows sha
 1. Before: in the reference clone at the base commit (before your first commit), install, reach
    the screen, then
    `adb exec-out screencap -p > "<shifu home>/projects/<id>/assets/before.png"`.
+   On devices with several displays (foldables), `screencap` without `-d` writes a warning into
+   the PNG and corrupts it: list the ids with `adb shell dumpsys SurfaceFlinger --display-id` and
+   use `adb exec-out screencap -d <id> -p`.
 2. After: same screen, same data, after the last commit: `after.png`.
 3. Reference both in the Overview with `@screen`.
 
