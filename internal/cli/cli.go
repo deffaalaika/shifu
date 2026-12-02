@@ -34,6 +34,8 @@ func commands() map[string]command {
 		"status":   {"is the website running?", runStatus},
 		"open":     {"start the website and open it in the browser", runOpen},
 		"guard":    {"PreToolUse hook: block edits to the developer's repos and pushes", runGuard},
+		"detect":   {"inspect the machine or a repository", runDetect},
+		"doctor":   {"check that shifu can run here", runDoctor},
 	}
 }
 

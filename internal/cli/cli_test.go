@@ -57,3 +57,15 @@ func TestGuardCommand(t *testing.T) {
 		t.Fatalf("malformed payload exit %d", code)
 	}
 }
+
+func TestDoctorAndDetect(t *testing.T) {
+	t.Setenv("SHIFU_HOME", t.TempDir())
+	code, out, errOut := run(t, "doctor")
+	if code != 0 || !strings.Contains(out, `"version": "dev"`) || !strings.Contains(out, `"homeWritable": true`) {
+		t.Fatalf("doctor exit %d: %s %s", code, out, errOut)
+	}
+	code, out, _ = run(t, "detect", "repo", t.TempDir())
+	if code != 1 {
+		t.Fatalf("detect repo on a non-git folder exit %d: %s", code, out)
+	}
+}
