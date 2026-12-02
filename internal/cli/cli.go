@@ -36,6 +36,7 @@ func commands() map[string]command {
 		"guard":    {"PreToolUse hook: block edits to the developer's repos and pushes", runGuard},
 		"detect":   {"inspect the machine or a repository", runDetect},
 		"doctor":   {"check that shifu can run here", runDoctor},
+		"work":     {"reference clones where Claude builds the task first", runWork},
 	}
 }
 
