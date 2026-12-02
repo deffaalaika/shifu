@@ -1,0 +1,4 @@
+/dist/
+/shifu
+*.zip
+.DS_Store
