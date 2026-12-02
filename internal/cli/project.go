@@ -50,6 +50,19 @@ func dispatch(e *env, name string, subs map[string]sub, args []string) int {
 	return s.run(e, args[1:])
 }
 
+// parse parses flags and rejects leftover arguments, so `--copy a b` fails loudly instead
+// of silently dropping "b".
+func parse(e *env, fs *flag.FlagSet, args []string) bool {
+	if fs.Parse(args) != nil {
+		return false
+	}
+	if fs.NArg() > 0 {
+		fail(e, "unexpected argument %q (separate several values with commas)", fs.Arg(0))
+		return false
+	}
+	return true
+}
+
 func flags(e *env, name string) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(e.stderr)
@@ -87,11 +100,11 @@ func projectNew(e *env, args []string) int {
 	fs := flags(e, "project new")
 	title := fs.String("title", "", "project title")
 	mode := fs.String("mode", "build", "build or plan")
-	repo := fs.String("repo", "app", "repository name")
+	repo := fs.String("repo", "", "repository name, as in the profile")
 	base := fs.String("base", "main", "base branch")
 	branch := fs.String("branch", "", "branch the developer will create")
 	lang := fs.String("language", "en", "course language")
-	if fs.Parse(args) != nil || !need(e, map[string]string{"title": *title}) {
+	if !parse(e, fs, args) || !need(e, map[string]string{"title": *title, "repo": *repo}) {
 		return 1
 	}
 	if *mode != "build" && *mode != "plan" {
@@ -125,7 +138,7 @@ func projectExtract(e *env, args []string) int {
 	clone := fs.String("clone", "", "path of the reference clone")
 	base := fs.String("base", "", "base commit")
 	head := fs.String("head", "HEAD", "last reference commit")
-	if fs.Parse(args) != nil || !need(e, map[string]string{"id": *id, "repo": *repo, "clone": *clone, "base": *base}) {
+	if !parse(e, fs, args) || !need(e, map[string]string{"id": *id, "repo": *repo, "clone": *clone, "base": *base}) {
 		return 1
 	}
 	dir, err := store.ProjectDir(*id)
@@ -181,7 +194,7 @@ type outlineCommit struct {
 func projectOutline(e *env, args []string) int {
 	fs := flags(e, "project outline")
 	id := fs.String("id", "", "project id")
-	if fs.Parse(args) != nil || !need(e, map[string]string{"id": *id}) {
+	if !parse(e, fs, args) || !need(e, map[string]string{"id": *id}) {
 		return 1
 	}
 	dir, err := store.ProjectDir(*id)
@@ -223,13 +236,29 @@ func preview(lines []gitx.Line) string {
 	return ""
 }
 
+// repoPaths collects repeatable --repo-path name=path flags.
+type repoPaths map[string]string
+
+func (r repoPaths) String() string { return "" }
+
+func (r repoPaths) Set(v string) error {
+	name, path, ok := strings.Cut(v, "=")
+	if !ok || name == "" || path == "" {
+		return fmt.Errorf("want name=path, got %q", v)
+	}
+	r[name] = path
+	return nil
+}
+
 func projectCompile(e *env, args []string) int {
 	fs := flags(e, "project compile")
 	id := fs.String("id", "", "project id")
-	if fs.Parse(args) != nil || !need(e, map[string]string{"id": *id}) {
+	paths := repoPaths{}
+	fs.Var(paths, "repo-path", "plan mode: name=path of a repo, to check @edit blocks against it (repeatable)")
+	if !parse(e, fs, args) || !need(e, map[string]string{"id": *id}) {
 		return 1
 	}
-	p, issues, err := pipeline.Compile(*id)
+	p, issues, err := pipeline.Compile(*id, paths)
 	return report(e, p, issues, err, "")
 }
 
@@ -252,17 +281,19 @@ func report(e *env, p *course.Project, issues []course.Issue, err error, url str
 func projectPublish(e *env, args []string) int {
 	fs := flags(e, "project publish")
 	id := fs.String("id", "", "project id")
-	if fs.Parse(args) != nil || !need(e, map[string]string{"id": *id}) {
+	paths := repoPaths{}
+	fs.Var(paths, "repo-path", "plan mode: name=path of a repo, to check @edit blocks against it (repeatable)")
+	if !parse(e, fs, args) || !need(e, map[string]string{"id": *id}) {
 		return 1
 	}
-	p, issues, err := pipeline.Publish(*id, now())
+	p, issues, err := pipeline.Publish(*id, now(), paths)
 	return report(e, p, issues, err, pipeline.URL(*id))
 }
 
 func projectList(e *env, args []string) int {
 	fs := flags(e, "project list")
 	all := fs.Bool("all", false, "include drafts")
-	if fs.Parse(args) != nil {
+	if !parse(e, fs, args) {
 		return 1
 	}
 	list, err := store.List(*all)
@@ -276,7 +307,7 @@ func projectList(e *env, args []string) int {
 func projectProgress(e *env, args []string) int {
 	fs := flags(e, "project progress")
 	id := fs.String("id", "", "project id")
-	if fs.Parse(args) != nil || !need(e, map[string]string{"id": *id}) {
+	if !parse(e, fs, args) || !need(e, map[string]string{"id": *id}) {
 		return 1
 	}
 	list, err := store.List(true)
@@ -301,7 +332,7 @@ func projectQA(e *env, args []string) int {
 	step := fs.String("step", "", "step id, e.g. m2s3")
 	q := fs.String("question", "", "the developer's question")
 	file := fs.String("answer-file", "", "Markdown file with the answer")
-	if fs.Parse(args) != nil || !need(e, map[string]string{"id": *id, "step": *step, "question": *q, "answer-file": *file}) {
+	if !parse(e, fs, args) || !need(e, map[string]string{"id": *id, "step": *step, "question": *q, "answer-file": *file}) {
 		return 1
 	}
 	answer, err := os.ReadFile(*file)
@@ -318,7 +349,7 @@ func projectQA(e *env, args []string) int {
 func projectDone(e *env, args []string) int {
 	fs := flags(e, "project done")
 	id := fs.String("id", "", "project id")
-	if fs.Parse(args) != nil || !need(e, map[string]string{"id": *id}) {
+	if !parse(e, fs, args) || !need(e, map[string]string{"id": *id}) {
 		return 1
 	}
 	m, err := store.LoadMeta(*id)

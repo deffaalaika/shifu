@@ -17,7 +17,7 @@ func portFlag(e *env, name string, args []string) (int, bool) {
 		def = info.Port
 	}
 	port := fs.Int("port", def, "port on 127.0.0.1")
-	if fs.Parse(args) != nil {
+	if !parse(e, fs, args) {
 		return 0, false
 	}
 	if *port < 1 || *port > 65535 {

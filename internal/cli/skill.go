@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/deffaalaika/shifu/internal/autostart"
@@ -33,7 +34,7 @@ func profileCheck(e *env, args []string) int {
 	fs := flags(e, "profile check")
 	def, _ := answersPath()
 	file := fs.String("file", def, "answers file")
-	if fs.Parse(args) != nil {
+	if !parse(e, fs, args) {
 		return 1
 	}
 	a, err := profile.Load(*file)
@@ -60,7 +61,7 @@ func skillRender(e *env, args []string) int {
 	out := fs.String("out", filepath.Join(h, ".claude", "skills", "shifu"), "personal skill folder")
 	defDir, _ := skillDir()
 	dir := fs.String("skill-dir", defDir, "installed base skill folder")
-	if fs.Parse(args) != nil {
+	if !parse(e, fs, args) {
 		return 1
 	}
 	path, err := answersPath()
@@ -97,7 +98,13 @@ func settingsAddDir(e *env, args []string) int {
 	h, _ := os.UserHomeDir()
 	settings := fs.String("settings", filepath.Join(h, ".claude", "settings.json"), "settings file")
 	dir, rest := firstPositional(args)
-	if fs.Parse(rest) != nil || dir == "" {
+	var flagsOnly []string
+	for _, a := range rest {
+		if a != "" {
+			flagsOnly = append(flagsOnly, a)
+		}
+	}
+	if fs.Parse(flagsOnly) != nil || dir == "" {
 		return fail(e, "usage: shifu claude-settings add-dir <dir> [--settings FILE]")
 	}
 	abs, err := filepath.Abs(dir)
@@ -112,23 +119,24 @@ func settingsAddDir(e *env, args []string) int {
 	return 0
 }
 
-// firstPositional splits off the first argument that is not a flag.
+// firstPositional splits off the first non-empty argument that is neither a flag nor a
+// flag's value (flags here always take a value, as --name value or --name=value).
 func firstPositional(args []string) (string, []string) {
-	for i, a := range args {
-		if len(a) > 0 && a[0] != '-' && (i == 0 || args[i-1][0] != '-' || hasValue(args[i-1])) {
-			return a, append(append([]string{}, args[:i]...), args[i+1:]...)
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if strings.HasPrefix(a, "-") {
+			if !strings.Contains(a, "=") {
+				i++ // skip the flag's value
+			}
+			continue
 		}
+		if a == "" {
+			continue
+		}
+		rest := append(append([]string{}, args[:i]...), args[i+1:]...)
+		return a, rest
 	}
 	return "", args
-}
-
-func hasValue(flagArg string) bool {
-	for _, c := range flagArg {
-		if c == '=' {
-			return true
-		}
-	}
-	return false
 }
 
 func autostartSubs() map[string]sub {
