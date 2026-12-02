@@ -16,6 +16,7 @@ import (
 	"github.com/deffaalaika/shifu/internal/pipeline"
 	"github.com/deffaalaika/shifu/internal/reference"
 	"github.com/deffaalaika/shifu/internal/store"
+	"github.com/deffaalaika/shifu/internal/welcome"
 )
 
 // now is replaceable in tests.
@@ -76,6 +77,7 @@ func projectSubs() map[string]sub {
 		"progress": {"where the developer is in a project", projectProgress},
 		"qa":       {"save an answer under a step on the website", projectQA},
 		"done":     {"mark a project done", projectDone},
+		"welcome":  {"publish the built-in welcome page", projectWelcome},
 	}
 }
 
@@ -366,5 +368,14 @@ func conceptsList(e *env, _ []string) int {
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].ID < rows[j].ID })
 	JSON(e.stdout, rows)
+	return 0
+}
+
+func projectWelcome(e *env, _ []string) int {
+	id, err := welcome.Publish(now())
+	if err != nil {
+		return fail(e, "%v", err)
+	}
+	JSON(e.stdout, map[string]string{"id": id, "url": pipeline.URL(id)})
 	return 0
 }
