@@ -27,21 +27,41 @@ type StatusInfo struct {
 
 func url(port int) string { return "http://127.0.0.1:" + strconv.Itoa(port) + "/" }
 
-func healthy(port int) (string, bool) {
+type health struct {
+	OK      bool   `json:"ok"`
+	Version string `json:"version"`
+	PID     int    `json:"pid"`
+}
+
+// probe asks the server on port who it is.
+func probe(port int) (health, bool) {
 	c := http.Client{Timeout: 700 * time.Millisecond}
 	resp, err := c.Get(url(port) + "api/health")
 	if err != nil {
-		return "", false
+		return health{}, false
 	}
 	defer resp.Body.Close()
-	var h struct {
-		OK      bool   `json:"ok"`
-		Version string `json:"version"`
-	}
+	var h health
 	if json.NewDecoder(resp.Body).Decode(&h) != nil || !h.OK {
-		return "", false
+		return health{}, false
 	}
-	return h.Version, true
+	return h, true
+}
+
+func healthy(port int) (string, bool) {
+	h, ok := probe(port)
+	return h.Version, ok
+}
+
+// ours reports whether the server recorded in info is really running: its port answers
+// and reports the same process id. A stale server.json whose PID was reused by another
+// program is never mistaken for ours.
+func ours(info *store.ServerInfo) (health, bool) {
+	if info == nil || !alive(info.PID) {
+		return health{}, false
+	}
+	h, ok := probe(info.Port)
+	return h, ok && (h.PID == 0 || h.PID == info.PID)
 }
 
 func alive(pid int) bool {
@@ -54,14 +74,11 @@ func Status() (StatusInfo, error) {
 	if err != nil || info == nil {
 		return StatusInfo{}, err
 	}
-	if !alive(info.PID) {
+	h, ok := ours(info)
+	if !ok {
 		return StatusInfo{}, nil
 	}
-	v, ok := healthy(info.Port)
-	if !ok {
-		return StatusInfo{PID: info.PID, Port: info.Port}, nil
-	}
-	return StatusInfo{Running: true, PID: info.PID, Port: info.Port, Version: v, URL: url(info.Port)}, nil
+	return StatusInfo{Running: true, PID: info.PID, Port: info.Port, Version: h.Version, URL: url(info.Port)}, nil
 }
 
 // Up makes sure the website runs on port (reusing a running one of the same version)
@@ -131,14 +148,17 @@ func Down() error {
 	if info == nil {
 		return nil
 	}
-	if alive(info.PID) {
+	if _, ok := ours(info); ok {
 		if err := syscall.Kill(info.PID, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
 			return err
 		}
-		for i := 0; i < 30 && alive(info.PID); i++ {
+		for i := 0; i < 30; i++ {
+			if _, up := probe(info.Port); !up {
+				break
+			}
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
-	store.RemoveServerInfo()
+	store.RemoveServerInfo() // stale or stopped: either way it no longer describes a server
 	return nil
 }

@@ -125,7 +125,7 @@ func projectDir(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 func (a *api) health(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, map[string]any{"ok": true, "version": a.version})
+	writeJSON(w, map[string]any{"ok": true, "version": a.version, "pid": os.Getpid()})
 }
 
 func (a *api) projects(w http.ResponseWriter, _ *http.Request) {

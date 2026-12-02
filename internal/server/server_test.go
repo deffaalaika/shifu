@@ -282,3 +282,30 @@ func TestSettingsLanguageFromProfile(t *testing.T) {
 		t.Fatalf("profile language not used: %s", rec.Body)
 	}
 }
+
+func TestDownNeverKillsAStrangerWithAStalePID(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("SHIFU_HOME", home)
+	stranger := exec.Command("sleep", "60")
+	if err := stranger.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer stranger.Process.Kill()
+	exited := make(chan error, 1)
+	go func() { exited <- stranger.Wait() }() // reap it, so a kill is visible (no zombie)
+	// server.json left behind (crash, reboot) and its PID now belongs to another process
+	if err := store.SaveServerInfo(store.ServerInfo{PID: stranger.Process.Pid, Port: freePort(t), Version: "dev"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Down(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-exited:
+		t.Fatalf("Down killed an unrelated process: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if info, _ := store.LoadServerInfo(); info != nil {
+		t.Fatal("stale server.json was not removed")
+	}
+}
