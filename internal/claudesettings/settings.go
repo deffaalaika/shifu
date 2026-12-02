@@ -3,10 +3,12 @@
 package claudesettings
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/deffaalaika/shifu/internal/fsx"
@@ -15,7 +17,11 @@ import (
 // AddDir adds dir to permissions.additionalDirectories so Claude Code does not ask before
 // every write there. It reports whether the file changed.
 func AddDir(settingsPath, dir string) (bool, error) {
-	raw, err := os.ReadFile(settingsPath)
+	target := settingsPath
+	if t, err := filepath.EvalSymlinks(settingsPath); err == nil {
+		target = t // a settings.json linked from dotfiles stays a link: write the file it points to
+	}
+	raw, err := os.ReadFile(target)
 	existed := err == nil
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return false, err
@@ -44,9 +50,12 @@ func AddDir(settingsPath, dir string) (bool, error) {
 			return false, err
 		}
 	}
-	out, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false) // hook commands keep their && and >
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(m); err != nil {
 		return false, err
 	}
-	return true, fsx.WriteFileAtomic(settingsPath, append(out, '\n'), 0o600)
+	return true, fsx.WriteFileAtomic(target, out.Bytes(), 0o600)
 }

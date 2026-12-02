@@ -44,7 +44,7 @@ func Publish(now time.Time) (string, error) {
 			return "", err
 		}
 	}
-	_, issues, err := pipeline.Publish(ID, now)
+	_, issues, err := pipeline.Publish(ID, now, nil)
 	if err != nil {
 		return "", err
 	}

@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/deffaalaika/shifu/internal/autostart"
 	"github.com/deffaalaika/shifu/internal/home"
 	"github.com/deffaalaika/shifu/internal/store"
 )
@@ -89,15 +90,24 @@ func Up(port int, exe, version string) (string, error) {
 		return "", err
 	}
 	if st.Running {
-		if st.Version == version {
+		if st.Version == version && st.Port == port {
 			return st.URL, nil
 		}
-		if err := Down(); err != nil {
+		if err := Down(); err != nil { // another version, or a new port asked for
 			return "", err
 		}
-		port = st.Port
-	} else {
-		store.RemoveServerInfo()
+		if on, _ := autostart.Status(); on && st.Port == port {
+			// launchd keeps the login item alive and restarts it at once, now on the
+			// updated binary: use that server rather than race it for the port.
+			if u, ok := adopt(port, version, 3*time.Second); ok {
+				return u, nil
+			}
+		}
+	} else if info, _ := store.LoadServerInfo(); info != nil {
+		removeIfPID(info.PID)
+	}
+	if u, ok := adopt(port, version, 0); ok {
+		return u, nil
 	}
 	if v, ok := healthy(port); ok {
 		return "", fmt.Errorf("port %d already serves shifu %s started outside `shifu up`; stop it or choose another --port", port, v)
@@ -159,6 +169,31 @@ func Down() error {
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
-	store.RemoveServerInfo() // stale or stopped: either way it no longer describes a server
+	removeIfPID(info.PID) // stale or stopped; a server restarted meanwhile keeps its own record
 	return nil
+}
+
+// removeIfPID deletes server.json only if it still describes process pid.
+func removeIfPID(pid int) {
+	if info, err := store.LoadServerInfo(); err == nil && info != nil && info.PID == pid {
+		store.RemoveServerInfo()
+	}
+}
+
+// adopt uses a healthy shifu of this version already serving port (a login item, or a
+// server whose record was lost), waiting up to wait for one to appear.
+func adopt(port int, version string, wait time.Duration) (string, bool) {
+	deadline := time.Now().Add(wait)
+	for {
+		if h, ok := probe(port); ok && h.Version == version {
+			if info, _ := store.LoadServerInfo(); h.PID > 0 && (info == nil || info.PID != h.PID) {
+				_ = store.SaveServerInfo(store.ServerInfo{PID: h.PID, Port: port, Version: version, StartedAt: time.Now().UTC().Format(time.RFC3339)})
+			}
+			return url(port), true
+		}
+		if !time.Now().Before(deadline) {
+			return "", false
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }

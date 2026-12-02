@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/deffaalaika/shifu/internal/fsx"
 	"github.com/deffaalaika/shifu/internal/gitx"
 	"github.com/deffaalaika/shifu/internal/home"
 	"github.com/deffaalaika/shifu/internal/store"
@@ -82,7 +83,40 @@ func Clone(id, name, devRepo, base string, copy []string) (CloneResult, error) {
 			res.Copied = append(res.Copied, rel)
 		}
 	}
-	return res, nil
+	return res, record(id, name, res)
+}
+
+func infoPath(id string) (string, error) { return home.Path("projects", id, "work.json") }
+
+// record keeps where each reference clone is and what it is based on, so later sessions
+// (ask, verify, resume) do not depend on the conversation that created it.
+func record(id, name string, res CloneResult) error {
+	info, err := Info(id)
+	if err != nil {
+		info = map[string]CloneResult{}
+	}
+	info[name] = res
+	p, err := infoPath(id)
+	if err != nil {
+		return err
+	}
+	return fsx.WriteJSON(p, info)
+}
+
+// Info returns the reference clones recorded for a project, by repo name.
+func Info(id string) (map[string]CloneResult, error) {
+	if !store.ValidID(id) {
+		return nil, fmt.Errorf("invalid project id %q", id)
+	}
+	p, err := infoPath(id)
+	if err != nil {
+		return nil, err
+	}
+	info := map[string]CloneResult{}
+	if err := fsx.ReadJSON(p, &info); err != nil {
+		return nil, err
+	}
+	return info, nil
 }
 
 func copyUntracked(dev, dest, rel string) (bool, error) {
@@ -128,6 +162,9 @@ func Remove(id string) error {
 	dir, err := home.Path("work", id)
 	if err != nil {
 		return err
+	}
+	if p, err := infoPath(id); err == nil {
+		os.Remove(p)
 	}
 	return os.RemoveAll(dir)
 }

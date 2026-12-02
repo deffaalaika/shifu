@@ -104,6 +104,9 @@ func (v *validator) module(c *Course, m Module, repos map[string]bool) {
 	if c.Front.Mode == "plan" && blank(m.Commit.Message) {
 		v.add(m.Commit.Line, "commit-message", "plan mode: commit of module %q needs @message <subject>", m.Title)
 	}
+	if c.Front.Mode == "build" && !blank(m.Commit.Message) {
+		v.add(m.Commit.Line, "commit-message-build", "build mode: remove @message; the subject comes from the verified reference commit")
+	}
 }
 
 func (v *validator) directiveMode(mode string, d Directive) {
@@ -224,7 +227,15 @@ func (v *validator) moduleCoverage(m Module, commit reference.Commit, k int) {
 					v.add(d.Line, "unknown-path", "commit %d (%s) does not add or change %s", k, short(commit.SHA), d.Path)
 					continue
 				}
-				mark(d, coverKey{d.Path, 0})
+				// A generated file (binary, or text such as a lockfile) is produced by a
+				// command, never pasted: it covers the whole file, hunks included.
+				if len(f.Hunks) == 0 {
+					mark(d, coverKey{d.Path, 0})
+				} else {
+					for h := range f.Hunks {
+						mark(d, coverKey{d.Path, h + 1})
+					}
+				}
 			case "delete":
 				if !exists || f.Status != "deleted" {
 					v.add(d.Line, "unknown-path", "commit %d (%s) does not delete %s", k, short(commit.SHA), d.Path)

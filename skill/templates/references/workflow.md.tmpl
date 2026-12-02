@@ -11,16 +11,17 @@ placeholders with real values.
 3. Find the repo: `git rev-parse --show-toplevel` in the current directory, matched against the
    repos in `references/profile.md`. Not there: "New repo" below, then come back.
 4. Read `references/repos/<repo>.md`, `references/commit-strategy.md`, `references/verify.md`
-   and the repo's playbook in `references/playbooks/`.
+   and the repo's playbook in `references/playbooks/`. The repo's mode (build or plan) is in
+   `references/profile.md`; follow "Build" or "Plan mode" below accordingly.
 5. Look, read-only, at the developer's repo: `git status --short` and the current branch. Mention
-   uncommitted work only if it matters to the task; the reference clone does not touch it.
+   uncommitted work only if it matters to the task; nothing you do touches it.
 
 ## Understand
 
 Restate the task in {{.A.You.Language}}, in at most six lines: the goal, acceptance criteria, and
 what is out of scope. If something blocks you (expected behavior, texts, edge cases), ask all of
-it in one message with a proposed answer for each. Otherwise go on; the demo is where
-{{.A.You.Name}} confirms.
+it in one message with a proposed answer for each. Otherwise go on; the demo (build mode) or the
+plan review (plan mode) is where {{.A.You.Name}} confirms.
 
 ## Analyze
 
@@ -31,34 +32,38 @@ it in one message with a proposed answer for each. Otherwise go on; the demo is 
   order foundations, logic, UI, wiring. At most eight; a bigger task becomes parts (separate
   projects, "part 1", "part 2").
 
-## Build ({{range .Repos}}{{if eq .Mode "build"}}{{.Name}} {{end}}{{end}}in build mode)
+## Build (build mode)
 
 1. Create the project and the reference clone:
    ```bash
    shifu project new --title "<title in {{.A.You.Language}}>" --repo <repo> --base <base> --branch <branch> --language {{.A.You.Language}}
-   shifu work clone --id <id> --repo <repo> --path <repo path> --base <base> --copy <copy list>
+   shifu work clone --id <id> --repo <repo> --path <repo path> --base <base> --copy <file1>,<file2>
    ```
-   The branch follows `references/commit-strategy.md`. `work clone` prints the clone path and the
-   base commit; keep both.
+   The branch follows `references/commit-strategy.md`. `--copy` takes the repo's copy list,
+   comma-separated; check that `copied` in the output lists every file. The clone's `path` and
+   `baseSha` are recorded: `shifu work info --id <id>` shows them in any later session.
 2. Before evidence: in the clone at the base commit, build and run what the task changes (see
    `references/verify.md`) and save `before` screenshots into `<home>/projects/<id>/assets/`.
 3. Implement the planned commits in the clone, one at a time. After each: compile, run the tests
    of every module it touches, then commit in the clone:
    ```bash
    git -C <clone> add -A
-   git -C <clone> commit -m "<message per references/commit-strategy.md>"
+   git -C <clone> commit -m "<subject per references/commit-strategy.md>" -m "<body, only if the why is not obvious>"
    ```
-   No AI attribution in these messages: they become {{.A.You.Name}}'s commit messages.
-4. If a later change belongs in an earlier commit, keep the history clean in the clone with
-   `git -C <clone> commit --fixup=<sha>` and
-   `GIT_SEQUENCE_EDITOR=: git -C <clone> rebase -i --autosquash <base>`, then re-run the tests of
-   the affected commits.
+   These messages become {{.A.You.Name}}'s commit messages, copied into the course: **no AI
+   attribution** (no `Co-Authored-By`, `Generated with` or session lines), even if Claude Code's
+   defaults ask for them.
+4. If a later change belongs in an earlier commit, keep the history clean in the clone:
+   `git -C <clone> commit --fixup=<sha>`, then
+   `GIT_SEQUENCE_EDITOR=: git -C <clone> rebase -i --autosquash <baseSha>` (the clone has no local
+   `<base>` branch, so use the base commit; `GIT_SEQUENCE_EDITOR=:` makes `-i` non-interactive).
+   Re-run the tests of the affected commits.
 5. Verify the whole result as `references/verify.md` says: tests, lint, the app on a device,
    `after` screenshots, no new errors in the logs.
 6. Anything you added only to verify (temporary logs, test hooks) is gone before the final
-   commits.
+   commits. `git -C <clone> log --format=%B <baseSha>..HEAD` must show clean messages.
 
-## Demo and acceptance
+## Demo and acceptance (build mode)
 
 Show {{.A.You.Name}}, briefly: the commits (subject and one line each), test and lint results with
 counts, the screenshots (paths), and anything you could not verify and why. Ask whether it is
@@ -67,42 +72,54 @@ what they wanted. Change the reference in the clone until they say yes.
 Then ask once: include a code-review practice section in this course (a short quiz and essay
 questions on the website, checked by themselves, no AI)?
 
-## Course
+## Course (build mode)
 
 1. Snapshot the verified commits and see their hunks:
    ```bash
-   shifu project extract --id <id> --repo <repo> --clone <clone> --base <base sha>
+   shifu project extract --id <id> --repo <repo> --clone <path> --base <baseSha>
    shifu project outline --id <id>
    shifu concepts list
    ```
-2. Write `<home>/projects/<id>/course.md` exactly as `references/course-format.md` describes, in
+2. Read `<home>/projects/<id>/course.md` (the skeleton `project new` wrote), keep its frontmatter,
+   set `practice`, then write the course exactly as `references/course-format.md` describes, in
    {{.A.You.Language}}, following `references/persona.md` and `references/commit-strategy.md`.
-   Reuse concept ids from `concepts list`.
+   Reuse concept ids from `concepts list`. Setup starts their branch at `baseSha`
+   (`git switch -c <branch> <baseSha>`), so every step matches the code they see.
 3. `shifu project compile --id <id>` and fix every issue until it prints `"ok": true`.
 4. `shifu project publish --id <id>` prints the URL.{{if .A.Website.OpenBrowser}} Open it for them
    (`open "<url>"` on macOS, `xdg-open "<url>"` on Linux).{{end}}
-5. Tell {{.A.You.Name}}: the URL, the number of steps and commits, and that the "Ask senior" button
-   on each step copies a command to paste here.
+5. Tell {{.A.You.Name}}: the URL, the number of steps and commits, and that the ask button on each
+   step copies a command to paste here.
 
-## Plan mode ({{range .Repos}}{{if eq .Mode "plan"}}{{.Name}} {{end}}{{end}}and any repo whose mode is plan)
+## Plan mode
 
-No clone and no code writes at all. Read the code in the developer's repo, run only read-only
-checks (existing tests, check tasks), plan the commits, then:
+For a repo whose mode is plan, you write no code at all, not even in a clone; the guard blocks
+`shifu work clone` and writes under `<home>/work` for plan-mode projects. Read the code in the
+developer's repo and run only read-only checks (existing tests, check tasks).
 
-1. `shifu project new --mode plan --title "<title>" --repo <repo> --base <base> --branch <branch> --language {{.A.You.Language}}`
-2. Write `course.md` with `@file` and `@edit` blocks copied exactly from the current files (every
-   find block must occur once in its file) and `@message` on every commit. Say in the Overview that
-   the steps are not pre-verified and that `/shifu verify` checks their commits.
-3. Compile and publish as above.
+1. Plan the commits, then show {{.A.You.Name}} the plan (one line per commit: subject and files)
+   and ask for their OK. Ask the practice question here too.
+2. `shifu project new --mode plan --title "<title>" --repo <repo> --base <base> --branch <branch> --language {{.A.You.Language}}`
+3. Read the skeleton, then write `course.md` with `@file` and `@edit` blocks and `@message` on every
+   commit. Copy every find block from the base, not the working tree:
+   `git -C <repo path> show origin/<base>:<path>` (or `<base>:<path>`). Say in the Overview that the
+   steps are not pre-verified and that `/shifu verify` checks their commits.
+4. `shifu project compile --id <id> --repo-path <repo>=<repo path>`: with `--repo-path`, compile
+   checks that every find block occurs exactly once at that point. Fix every issue.
+5. `shifu project publish --id <id> --repo-path <repo>=<repo path>`, then tell {{.A.You.Name}} as in
+   Course step 5.
 
 ## Ask
 
 `/shifu ask <project> <step> <question>`:
 
-1. `shifu project progress --id <project>`, then read the step in
-   `<home>/projects/<project>/project.json` and, if it still exists, the reference clone.
+1. `shifu project progress --id <project>`. Read the step in `<home>/projects/<project>/course.md`
+   (`m2s3` is the third `## Step:` of the second `# Module:`), and its code in the reference clone
+   (`shifu work info --id <project>`) or in `<home>/projects/<project>/reference.json`.
 2. Answer as their senior: short, concrete, citing the code. If the question shows the course was
-   unclear or wrong, say so and offer to fix the course and republish.
+   unclear or wrong, say so and offer to fix the course and republish. Fix steps in place; never
+   insert or remove a step (add one only at the end of a module): ticks, notes and answers are
+   stored by step position (`m2s3`).
 3. Save the answer under the step on the website: write it to a file in `<home>/tmp/`, then
    `shifu project qa --id <project> --step <step> --question "<question>" --answer-file <file>`.
 
@@ -110,12 +127,15 @@ checks (existing tests, check tasks), plan the commits, then:
 
 `/shifu verify [project]` (default: the most recent active project):
 
-1. In the developer's repo, read-only: `git log --oneline <base>..HEAD` on their branch. Compare
-   with the course's commits: count, order, messages, files touched.
-2. In build mode, compare their code with the reference inside the clone:
-   `git -C <clone> fetch <repo path> <their branch>` then
-   `git -C <clone> diff FETCH_HEAD <reference sha> -- <paths>`.
-3. Run the checks from `references/verify.md` that apply, read-only in their repo.
+1. Find their branch (the course's `branch`, or ask). In the developer's repo, read-only:
+   `git log --oneline origin/<base>..<their branch>`. Compare with the course's commits: count,
+   order, messages, files touched.
+2. Build mode: compare their code with the reference inside the clone (`shifu work info --id
+   <project>` gives the path): `git -C <path> fetch <repo path> <their branch>` then
+   `git -C <path> diff FETCH_HEAD <reference sha> -- <paths>`.
+   Plan mode: compare `git diff origin/<base>...<their branch>` with the `@file`/`@edit` blocks.
+3. Running their build, tests or app needs their branch checked out in their repo. You cannot
+   switch it: ask them to, then run the checks from `references/verify.md` read-only.
 4. Report one line per commit: matches, or what differs and whether it matters. Never fix their
    code; explain the fix as a step.
 
@@ -126,16 +146,20 @@ checks (existing tests, check tasks), plan the commits, then:
 1. Ask three quick questions: what was unclear, what to change in future courses, anything to
    remember about this repo.
 2. Propose lesson lines, one each: `- <rule>. Why: <reason>. (source: <project>, <date>)`.
-   After they agree, append them to
-   `<home>/profile/lessons.md` (and repo facts to `<home>/profile/repos/<repo>.md`), then
-   `shifu skill render`.
+   After they agree, append them to `<home>/profile/lessons.md` (and repo facts to
+   `<home>/profile/repos/<repo>.md`), then `shifu skill render`.
 3. `shifu project done --id <project>`. Ask, then `shifu work remove --id <project>`.
 
 ## Resume
 
 `/shifu resume [project]`: `shifu project list --all`, pick the draft or active project, and find
-where it stopped: the clone and its commits (`git -C <clone> log --oneline`), `course.md`, the
-compile state. Continue from that phase and say which one.
+where it stopped:
+- build mode: `shifu work info --id <project>` gives `path` and `baseSha`; the reference commits are
+  `git -C <path> log --oneline <baseSha>..HEAD`;
+- `course.md` in `<home>/projects/<project>/`, and whether `shifu project compile --id <project>`
+  passes.
+
+Continue from that phase and say which one.
 
 ## New repo
 
@@ -143,7 +167,8 @@ A repo that is not in the profile yet:
 
 1. `shifu detect repo <path>`; read its README, CLAUDE.md, CONTRIBUTING, PR template and one
    existing feature.
-2. Confirm in one message: name, base branch, mode, files to copy, commands.
+2. Confirm in one message: name, base branch, mode (default from `rules.aiWritesCode`: `yes` is
+   build, `no` is plan), playbook (from `detect repo`), files to copy, commands.
 3. Write `<home>/profile/repos/<name>.md` (sections: stack and structure, conventions with real
    file examples, build/test/lint/run, verification, untracked build files, pitfalls, team rules),
    add the repo to `<home>/profile/answers.json`, run `shifu profile check`, then

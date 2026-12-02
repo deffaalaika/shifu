@@ -186,3 +186,22 @@ func TestLangFor(t *testing.T) {
 		}
 	}
 }
+
+func TestExtractStripsAIAttribution(t *testing.T) {
+	r := testutil.NewRepo(t)
+	r.Write("a.txt", "a\n")
+	base := r.Commit("base")
+	r.Write("a.txt", "b\n")
+	r.Commit("fix: change a\n\nWhy it matters.\n\nCo-Authored-By: Jane Doe <jane@example.com>\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_x\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
+	repo, err := Extract(r.Dir, base, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := repo.Commits[0].Body
+	if strings.Contains(body, "Claude") || strings.Contains(body, "anthropic") || strings.Contains(body, "Generated with") {
+		t.Fatalf("AI attribution kept: %q", body)
+	}
+	if !strings.Contains(body, "Why it matters.") || !strings.Contains(body, "Jane Doe") {
+		t.Fatalf("human content lost: %q", body)
+	}
+}

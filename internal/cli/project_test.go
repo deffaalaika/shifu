@@ -151,7 +151,7 @@ func TestCompileReportsIssues(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("SHIFU_HOME", home)
 	repo, base := flowRepo(t)
-	_, out, _ := run(t, "project", "new", "--title", "Broken")
+	_, out, _ := run(t, "project", "new", "--title", "Broken", "--repo", "app")
 	var created struct{ ID, Course string }
 	decode(t, out, &created)
 	run(t, "project", "extract", "--id", created.ID, "--repo", "app", "--clone", repo.Dir, "--base", base)

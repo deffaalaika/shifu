@@ -14,7 +14,7 @@ var (
 	// subcommand -> first arguments (or flags) that keep it read-only; anything else changes state
 	readOnlyForms = map[string]map[string]bool{
 		"stash":     set("list", "show"),
-		"tag":       set("-l", "--list", "--contains", "--no-contains", "--points-at", "--merged", "--no-merged", "-n"),
+		"tag":       set("-l", "--list", "--contains", "--no-contains", "--points-at", "--merged", "--no-merged", "-n", "--sort", "--format", "--column", "--no-column", "-i", "--ignore-case"),
 		"worktree":  set("list"),
 		"apply":     set("--check", "--stat", "--numstat", "--summary"),
 		"config":    set("--get", "--get-all", "--get-regexp", "--list", "-l", "--show-origin"),
@@ -142,7 +142,16 @@ func stripHeredocs(cmd string) string {
 		line := lines[i]
 		out = append(out, line)
 		i++
-		for _, m := range heredocRe.FindAllStringSubmatch(line, -1) {
+		for _, idx := range heredocRe.FindAllStringSubmatchIndex(line, -1) {
+			if idx[0] > 0 && line[idx[0]-1] == '<' {
+				continue // `<<<word` is a here-string, not a heredoc
+			}
+			m := make([]string, 4)
+			for g := 1; g <= 3; g++ {
+				if idx[2*g] >= 0 {
+					m[g] = line[idx[2*g]:idx[2*g+1]]
+				}
+			}
 			delim := m[1] + m[2] + m[3]
 			for i < len(lines) && strings.TrimSpace(lines[i]) != delim {
 				i++
@@ -155,22 +164,30 @@ func stripHeredocs(cmd string) string {
 
 // tokens splits one segment into words like a POSIX shell would (quotes and backslashes).
 func tokens(s string) []string {
+	t, _ := tokensQ(s)
+	return t
+}
+
+// tokensQ is tokens plus, per word, whether any of it was quoted (a quoted ">" is text,
+// not a redirect).
+func tokensQ(s string) ([]string, []bool) {
 	var out []string
+	var quoted []bool
 	var cur strings.Builder
-	in := false
+	in, q := false, false
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		switch {
 		case c == '\'':
-			in = true
+			in, q = true, true
 			j := strings.IndexByte(s[i+1:], '\'')
 			if j < 0 {
-				return fallbackTokens(s)
+				return fallbackTokensQ(s)
 			}
 			cur.WriteString(s[i+1 : i+1+j])
 			i += j + 1
 		case c == '"':
-			in = true
+			in, q = true, true
 			i++
 			for ; i < len(s) && s[i] != '"'; i++ {
 				if s[i] == '\\' && i+1 < len(s) && strings.IndexByte("\"\\$`", s[i+1]) >= 0 {
@@ -179,19 +196,20 @@ func tokens(s string) []string {
 				cur.WriteByte(s[i])
 			}
 			if i >= len(s) {
-				return fallbackTokens(s)
+				return fallbackTokensQ(s)
 			}
 		case c == '\\':
 			if i+1 < len(s) {
 				cur.WriteByte(s[i+1])
 				i++
-				in = true
+				in, q = true, true
 			}
 		case c == ' ' || c == '\t' || c == '\n':
 			if in {
 				out = append(out, cur.String())
+				quoted = append(quoted, q)
 				cur.Reset()
-				in = false
+				in, q = false, false
 			}
 		default:
 			cur.WriteByte(c)
@@ -200,16 +218,20 @@ func tokens(s string) []string {
 	}
 	if in {
 		out = append(out, cur.String())
+		quoted = append(quoted, q)
 	}
-	return out
+	return out, quoted
 }
 
-func fallbackTokens(s string) []string {
+func fallbackTokensQ(s string) ([]string, []bool) {
 	f := strings.Fields(s)
+	q := make([]bool, len(f))
 	for i := range f {
-		f[i] = strings.Trim(f[i], `'"`)
+		t := strings.Trim(f[i], `'"`)
+		q[i] = t != f[i]
+		f[i] = t
 	}
-	return f
+	return f, q
 }
 
 func stripWrappers(t []string) []string {
@@ -258,21 +280,46 @@ func gitCall(t []string) (sub []string, dir string, ok bool) {
 	if len(t) == 0 || filepath.Base(t[0]) != "git" {
 		return nil, "", false
 	}
+	var workTree, gitDir string
+	join := func(base, p string) string {
+		if filepath.IsAbs(p) {
+			return p
+		}
+		return filepath.Join(base, p)
+	}
+	defer func() {
+		// The repo is the work tree when given, else the folder holding the git dir.
+		switch {
+		case workTree != "":
+			dir = join(dir, workTree)
+		case gitDir != "":
+			g := join(dir, gitDir)
+			if filepath.Base(g) == ".git" {
+				g = filepath.Dir(g)
+			}
+			dir = g
+		}
+	}()
 	i := 1
 	for i < len(t) && strings.HasPrefix(t[i], "-") {
 		opt := t[i]
 		if gitOptsWithValue[opt] && i+1 < len(t) {
-			if opt == "-C" {
-				dir = filepath.Join(dir, t[i+1])
-			}
-			if opt == "--work-tree" {
-				dir = t[i+1]
+			switch opt {
+			case "-C":
+				dir = join(dir, t[i+1])
+			case "--work-tree":
+				workTree = t[i+1]
+			case "--git-dir":
+				gitDir = t[i+1]
 			}
 			i += 2
 			continue
 		}
-		if strings.HasPrefix(opt, "--work-tree=") {
-			dir = strings.TrimPrefix(opt, "--work-tree=")
+		if v, ok := strings.CutPrefix(opt, "--work-tree="); ok {
+			workTree = v
+		}
+		if v, ok := strings.CutPrefix(opt, "--git-dir="); ok {
+			gitDir = v
 		}
 		i++
 	}
@@ -287,6 +334,23 @@ func changesState(sub []string) bool {
 	name, args := sub[0], sub[1:]
 	if blockedGit[name] {
 		return true
+	}
+	if name == "config" {
+		writes := set("--unset", "--unset-all", "--add", "--replace-all", "--rename-section", "--remove-section", "-e", "--edit")
+		values := 0
+		for _, a := range args {
+			flag := strings.SplitN(a, "=", 2)[0]
+			if readOnlyForms["config"][flag] {
+				return false
+			}
+			if writes[flag] {
+				return true
+			}
+			if !strings.HasPrefix(a, "-") {
+				values++
+			}
+		}
+		return values >= 2 // `git config <key>` reads, `git config <key> <value>` writes
 	}
 	if forms, ok := readOnlyForms[name]; ok {
 		if name == "reflog" && (len(args) == 0 || (args[0] != "expire" && args[0] != "delete")) {
@@ -333,10 +397,15 @@ func changesState(sub []string) bool {
 	return false
 }
 
-// writeTargets lists the paths a segment would write to (best effort).
-func writeTargets(t []string) []string {
+// writeTargets lists the paths a segment would write to (best effort). quoted marks words
+// that were quoted: a quoted ">" is text, not a redirect.
+func writeTargets(t []string, quoted []bool) []string {
 	var targets, rest []string
 	for i := 0; i < len(t); i++ {
+		if i < len(quoted) && quoted[i] {
+			rest = append(rest, t[i])
+			continue
+		}
 		if m := redirectRe.FindStringSubmatch(t[i]); m != nil && t[i] != "-" && t[i] != ">-" {
 			tgt := m[2]
 			if tgt == "" && i+1 < len(t) {
@@ -420,6 +489,109 @@ func gradleWrite(t []string) string {
 		parts := strings.Split(a, ":")
 		if !strings.HasPrefix(a, "-") && gradleWriteRe.MatchString(parts[len(parts)-1]) {
 			return a
+		}
+	}
+	return ""
+}
+
+// rewriter names a tool invocation that rewrites source files in place, if this is one.
+func rewriter(t []string) string {
+	cmd := stripWrappers(t)
+	for len(cmd) > 0 && (cmd[0] == "npx" || cmd[0] == "pnpm" || cmd[0] == "yarn" || cmd[0] == "bunx" || cmd[0] == "exec") {
+		cmd = cmd[1:]
+	}
+	if len(cmd) == 0 {
+		return ""
+	}
+	name := filepath.Base(cmd[0])
+	has := func(flags ...string) bool {
+		for _, a := range cmd[1:] {
+			for _, f := range flags {
+				if a == f || strings.HasPrefix(a, f+"=") {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	switch name {
+	case "gofmt", "goimports":
+		if has("-w") {
+			return name + " -w"
+		}
+	case "prettier":
+		if has("--write", "-w") {
+			return "prettier --write"
+		}
+	case "eslint":
+		if has("--fix") {
+			return "eslint --fix"
+		}
+	case "ktlint":
+		if has("-F", "--format") {
+			return "ktlint --format"
+		}
+	case "perl":
+		for _, a := range cmd[1:] {
+			if strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.Contains(a, "i") {
+				return "perl -i"
+			}
+		}
+	case "patch":
+		return "patch"
+	case "black":
+		if !has("--check", "--diff") {
+			return "black"
+		}
+	case "swiftformat":
+		if !has("--lint", "--dryrun") {
+			return "swiftformat"
+		}
+	case "cargo":
+		if len(cmd) > 1 && cmd[1] == "fmt" && !has("--check") {
+			return "cargo fmt"
+		}
+	}
+	return ""
+}
+
+// packageChange names a package-manager call that rewrites package.json or the lockfile
+// (installing from the lockfile as-is, npm ci or --frozen-lockfile, is fine).
+func packageChange(cmd []string) string {
+	if len(cmd) < 2 {
+		return ""
+	}
+	name := filepath.Base(cmd[0])
+	frozen := false
+	for _, a := range cmd[2:] {
+		if a == "--frozen-lockfile" || a == "--immutable" {
+			frozen = true
+		}
+	}
+	sub := cmd[1]
+	switch name {
+	case "npm":
+		switch sub {
+		case "install", "i", "add", "update", "up", "upgrade", "uninstall", "un", "remove", "rm":
+			return "npm " + sub
+		}
+	case "yarn":
+		switch sub {
+		case "add", "remove", "upgrade", "up":
+			return "yarn " + sub
+		case "install":
+			if !frozen {
+				return "yarn install"
+			}
+		}
+	case "pnpm":
+		switch sub {
+		case "add", "remove", "rm", "update", "up", "upgrade":
+			return "pnpm " + sub
+		case "install", "i":
+			if !frozen {
+				return "pnpm " + sub
+			}
 		}
 	}
 	return ""

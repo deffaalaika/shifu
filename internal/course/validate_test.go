@@ -235,3 +235,44 @@ func TestValidatePlanMode(t *testing.T) {
 		t.Error("@edit with one fence not reported")
 	}
 }
+
+func TestValidateRejectsMessageInBuildMode(t *testing.T) {
+	c, assets := setup(t)
+	c.Modules[0].Commit.Message = "feat: something else"
+	if !hasCode(Validate(c, validRef(), nil, assets), "commit-message-build") {
+		t.Fatal("@message in build mode not reported")
+	}
+}
+
+func TestCheckEdits(t *testing.T) {
+	c, issues := Parse([]byte(planCourse))
+	if len(issues) != 0 {
+		t.Fatal(issues)
+	}
+	read := func(content string) func(repo, base, path string) (string, error) {
+		return func(repo, base, path string) (string, error) { return content, nil }
+	}
+	if got := CheckEdits(c, read("x\nold\ny\n")); len(got) != 0 {
+		t.Fatalf("unique find text reported: %+v", got)
+	}
+	if got := CheckEdits(c, read("x\ny\n")); !hasCode(got, "edit-find-missing") {
+		t.Fatalf("missing find text not reported: %+v", got)
+	}
+	if got := CheckEdits(c, read("old\nold\n")); !hasCode(got, "edit-find-ambiguous") {
+		t.Fatalf("ambiguous find text not reported: %+v", got)
+	}
+}
+
+func TestGeneratedCoversAllHunksOfAFile(t *testing.T) {
+	c, assets := setup(t)
+	ref := validRef()
+	// A.kt has two hunks; generated (like a lockfile) instead of shown
+	step(c, 0, 0).Directives = nil
+	d := step(c, 0, 1).Directives
+	step(c, 0, 1).Directives = append([]Directive{{Kind: "generated", Path: "A.kt"}}, d[1:]...)
+	for _, i := range Validate(c, ref, nil, assets) {
+		if i.Code == "uncovered" || i.Code == "duplicate" {
+			t.Fatalf("issue %+v", i)
+		}
+	}
+}

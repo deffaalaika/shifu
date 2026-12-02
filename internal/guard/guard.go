@@ -52,7 +52,11 @@ func Check(raw []byte, shifuHome string) string {
 		if target == "" {
 			return ""
 		}
-		if root := c.protected(resolve(target, cwd)); root != "" {
+		resolved := resolve(target, cwd)
+		if r := c.planBlocked(resolved); r != "" {
+			return r
+		}
+		if root := c.protected(resolved); root != "" {
 			return msgWrite(root)
 		}
 	case p.ToolName == "Bash":
@@ -67,7 +71,7 @@ func msgWrite(root string) string {
 
 func (c *checker) bash(cmd, cwd string, depth int) string {
 	for _, seg := range splitCommands(stripHeredocs(cmd)) {
-		t := tokens(seg)
+		t, quoted := tokensQ(seg)
 		if len(t) == 0 {
 			continue
 		}
@@ -79,6 +83,9 @@ func (c *checker) bash(cmd, cwd string, depth int) string {
 			}
 			continue
 		}
+		if id := c.cloneForPlan(t, cwd); id != "" {
+			return fmt.Sprintf("shifu: %s is in plan mode: no reference clone. Read the repo and write the course with @file or @edit.", id)
+		}
 		if cmd := stripWrappers(t); len(cmd) > 0 && (cmd[0] == "cd" || cmd[0] == "pushd") {
 			dir := "~"
 			if len(cmd) > 1 {
@@ -86,6 +93,16 @@ func (c *checker) bash(cmd, cwd string, depth int) string {
 			}
 			cwd = resolve(dir, cwd)
 			continue
+		}
+		// Redirects first: they write files whatever the command (git show > file included).
+		for _, w := range writeTargets(t, quoted) {
+			resolved := resolve(w, cwd)
+			if r := c.planBlocked(resolved); r != "" {
+				return r
+			}
+			if root := c.protected(resolved); root != "" {
+				return msgWrite(root)
+			}
 		}
 		if sub, dir, ok := gitCall(t); ok {
 			if sub[0] == "push" {
@@ -107,9 +124,14 @@ func (c *checker) bash(cmd, cwd string, depth int) string {
 				return fmt.Sprintf("shifu: Gradle %s rewrites sources in the developer's repo (%s). Use the check variant instead (ktlintCheck, detekt without auto-correct).", task, root)
 			}
 		}
-		for _, w := range writeTargets(t) {
-			if root := c.protected(resolve(w, cwd)); root != "" {
-				return msgWrite(root)
+		if pm := packageChange(stripWrappers(t)); pm != "" {
+			if root := c.protected(cwd); root != "" {
+				return fmt.Sprintf("shifu: `%s` can rewrite package.json or the lockfile in the developer's repo (%s). Install with `npm ci` or `--frozen-lockfile`, or put the dependency change in the course.", pm, root)
+			}
+		}
+		if tool := rewriter(t); tool != "" {
+			if root := c.protected(cwd); root != "" {
+				return fmt.Sprintf("shifu: %s rewrites files in the developer's repo (%s). Use its check mode, or put the change in the course.", tool, root)
 			}
 		}
 	}
@@ -121,6 +143,89 @@ func first(s []string, n int) []string {
 		return s[:n]
 	}
 	return s
+}
+
+// planBlocked explains why writing at path is refused because it lies in the reference
+// clone of a plan-mode project or of a repo the profile puts in plan mode (plan mode: Claude
+// writes no code, not even in a clone).
+func (c *checker) planBlocked(path string) string {
+	work := filepath.Join(c.home, "work") + string(filepath.Separator)
+	if !strings.HasPrefix(path, work) {
+		return ""
+	}
+	parts := strings.SplitN(strings.TrimPrefix(path, work), string(filepath.Separator), 3)
+	id, repo := parts[0], ""
+	if len(parts) > 1 {
+		repo = parts[1]
+	}
+	if c.mode(id) == "plan" || (repo != "" && c.profileMode(repo, "") == "plan") {
+		return fmt.Sprintf("shifu: %s is in plan mode: Claude writes no code, not even in a clone. Put the change in the course with @file or @edit.", id)
+	}
+	return ""
+}
+
+// profileMode is the mode the developer's profile gives the repo named name or living at
+// path ("" when the profile does not say).
+func (c *checker) profileMode(name, path string) string {
+	var a struct {
+		Repos []struct {
+			Name string `json:"name"`
+			Path string `json:"path"`
+			Mode string `json:"mode"`
+		} `json:"repos"`
+	}
+	b, err := os.ReadFile(filepath.Join(c.home, "profile", "answers.json"))
+	if err != nil || json.Unmarshal(b, &a) != nil {
+		return ""
+	}
+	for _, r := range a.Repos {
+		if (name != "" && r.Name == name) || (path != "" && r.Path != "" && resolve(r.Path, "/") == path) {
+			return r.Mode
+		}
+	}
+	return ""
+}
+
+// mode reads a project's mode from its meta.json ("" when unknown).
+func (c *checker) mode(id string) string {
+	var m struct {
+		Mode string `json:"mode"`
+	}
+	b, err := os.ReadFile(filepath.Join(c.home, "projects", id, "meta.json"))
+	if err != nil || json.Unmarshal(b, &m) != nil {
+		return ""
+	}
+	return m.Mode
+}
+
+// cloneForPlan names what is in plan mode when the segment runs `shifu work clone` for a
+// plan-mode project, or for a repo (by name or path) the profile puts in plan mode.
+func (c *checker) cloneForPlan(t []string, cwd string) string {
+	cmd := stripWrappers(t)
+	if len(cmd) < 3 || filepath.Base(cmd[0]) != "shifu" || cmd[1] != "work" || cmd[2] != "clone" {
+		return ""
+	}
+	val := func(flag string) string {
+		for i := 3; i < len(cmd); i++ {
+			if v, ok := strings.CutPrefix(cmd[i], flag+"="); ok {
+				return v
+			}
+			if (cmd[i] == flag || cmd[i] == "-"+strings.TrimPrefix(flag, "--")) && i+1 < len(cmd) {
+				return cmd[i+1]
+			}
+		}
+		return ""
+	}
+	if id := val("--id"); id != "" && c.mode(id) == "plan" {
+		return "project " + id
+	}
+	if repo := val("--repo"); repo != "" && c.profileMode(repo, "") == "plan" {
+		return "repo " + repo
+	}
+	if path := val("--path"); path != "" && c.profileMode("", resolve(path, cwd)) == "plan" {
+		return "repo " + path
+	}
+	return ""
 }
 
 // protected returns the git work tree that path lies in when it is a developer repo, i.e.
@@ -156,7 +261,17 @@ func gitRoot(p string) string {
 // resolve makes raw absolute (relative to cwd, ~ expanded) and resolves symlinks of its
 // nearest existing ancestor, so /tmp and /private/tmp compare equal.
 func resolve(raw, cwd string) string {
-	p := raw
+	p := os.Expand(raw, func(name string) string {
+		if name == "PWD" {
+			return cwd
+		}
+		if name == "HOME" {
+			if h, err := os.UserHomeDir(); err == nil {
+				return h
+			}
+		}
+		return os.Getenv(name)
+	})
 	if p == "~" || strings.HasPrefix(p, "~/") {
 		if h, err := os.UserHomeDir(); err == nil {
 			p = h + p[1:]

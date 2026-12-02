@@ -84,7 +84,14 @@ func Render(o Options) (Result, error) {
 		o.Now = time.Now()
 	}
 	stamp := o.Now.UTC().Format("20060102-150405")
-	tmp := o.OutDir + ".tmp-" + stamp
+	// Build outside the skills folder: an interrupted render must not leave a second
+	// complete "shifu" skill there. Older versions did; remove what they left.
+	if old, _ := filepath.Glob(o.OutDir + ".tmp-*"); len(old) > 0 {
+		for _, p := range old {
+			os.RemoveAll(p)
+		}
+	}
+	tmp := filepath.Join(o.Home, "tmp", "skill-render-"+stamp)
 	os.RemoveAll(tmp)
 	if err := os.MkdirAll(tmp, 0o755); err != nil {
 		return Result{}, err

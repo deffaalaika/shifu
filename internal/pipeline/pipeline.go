@@ -12,6 +12,7 @@ import (
 	"github.com/deffaalaika/shifu/internal/assets"
 	"github.com/deffaalaika/shifu/internal/course"
 	"github.com/deffaalaika/shifu/internal/fsx"
+	"github.com/deffaalaika/shifu/internal/gitx"
 	"github.com/deffaalaika/shifu/internal/reference"
 	"github.com/deffaalaika/shifu/internal/store"
 )
@@ -20,8 +21,9 @@ import (
 const MaxScreenWidth = 1280
 
 // Compile parses, validates and compiles a project's course.md. When there are issues,
-// project.json is left untouched and the issues are returned.
-func Compile(id string) (*course.Project, []course.Issue, error) {
+// project.json is left untouched and the issues are returned. repoPaths (repo name ->
+// path of the developer's repo) lets plan mode check @edit blocks against the real files.
+func Compile(id string, repoPaths map[string]string) (*course.Project, []course.Issue, error) {
 	meta, err := store.LoadMeta(id)
 	if err != nil {
 		return nil, nil, fmt.Errorf("project %s: %w", id, err)
@@ -51,7 +53,22 @@ func Compile(id string) (*course.Project, []course.Issue, error) {
 		}
 	}
 	assetsDir := filepath.Join(dir, "assets")
-	if issues := course.Validate(c, ref, known, assetsDir); len(issues) > 0 {
+	issues = course.Validate(c, ref, known, assetsDir)
+	if c.Front.Mode == "plan" && len(repoPaths) > 0 {
+		issues = append(issues, course.CheckEdits(c, func(repo, base, path string) (string, error) {
+			dir, ok := repoPaths[repo]
+			if !ok {
+				return "", fmt.Errorf("no --repo-path for %s", repo)
+			}
+			for _, ref := range []string{"origin/" + base, base} {
+				if out, err := gitx.Run(dir, "show", ref+":"+path); err == nil {
+					return out, nil
+				}
+			}
+			return "", fmt.Errorf("%s not found at %s", path, base)
+		})...)
+	}
+	if len(issues) > 0 {
 		return nil, issues, nil
 	}
 	screens, err := assets.Downscale(assetsDir, filepath.Join(assetsDir, "web"), MaxScreenWidth)
@@ -71,7 +88,7 @@ func Compile(id string) (*course.Project, []course.Issue, error) {
 
 // Publish compiles the project, marks it active (a done project stays done) and refreshes
 // the concept registry and search index.
-func Publish(id string, now time.Time) (*course.Project, []course.Issue, error) {
+func Publish(id string, now time.Time, repoPaths map[string]string) (*course.Project, []course.Issue, error) {
 	meta, err := store.LoadMeta(id)
 	if err != nil {
 		return nil, nil, fmt.Errorf("project %s: %w", id, err)
@@ -84,7 +101,7 @@ func Publish(id string, now time.Time) (*course.Project, []course.Issue, error) 
 	if err := store.SaveMeta(meta); err != nil {
 		return nil, nil, err
 	}
-	p, issues, err := Compile(id)
+	p, issues, err := Compile(id, repoPaths)
 	if err != nil || len(issues) > 0 {
 		_ = store.SaveMeta(prev) // stay unpublished when the course does not compile
 		return p, issues, err
