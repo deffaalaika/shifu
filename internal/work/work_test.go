@@ -85,3 +85,21 @@ func TestCloneRejectsUnsafeNames(t *testing.T) {
 		}
 	}
 }
+
+func TestInfoAfterClone(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("SHIFU_HOME", home)
+	dev := testutil.NewRepo(t)
+	dev.Write("a.txt", "a\n")
+	sha := dev.Commit("a")
+	if _, err := Clone("2026-12-02-z", "app", dev.Dir, "main", nil); err != nil {
+		t.Fatal(err)
+	}
+	info, err := Info("2026-12-02-z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := info["app"]; !ok || c.BaseSHA != sha || c.Path != filepath.Join(home, "work", "2026-12-02-z", "app") {
+		t.Fatalf("info = %+v", info)
+	}
+}
