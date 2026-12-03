@@ -2,22 +2,25 @@ package course
 
 // Project is the compiled course the website renders (project.json, schema 1).
 type Project struct {
-	Schema    int              `json:"schema"`
-	ID        string           `json:"id"`
-	Title     string           `json:"title"`
-	Mode      string           `json:"mode"`
-	Language  string           `json:"language"`
-	Status    string           `json:"status"`
-	CreatedAt string           `json:"createdAt"`
-	Repos     []RepoFront      `json:"repos"`
-	Overview  HTMLSection      `json:"overview"`
-	Setup     HTMLSection      `json:"setup"`
-	Modules   []PModule        `json:"modules"`
-	PR        *PPR             `json:"pr,omitempty"`
-	Practice  *PPractice       `json:"practice,omitempty"`
-	Concepts  []PConcept       `json:"concepts"`
-	Files     map[string]PFile `json:"files"`
-	Total     int              `json:"total"`
+	Schema    int    `json:"schema"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Mode      string `json:"mode"`
+	Language  string `json:"language"`
+	Status    string `json:"status"`
+	CreatedAt string `json:"createdAt"`
+	// Built is when this project.json was compiled. Pages send it back with a save, so a page
+	// loaded before a recompile cannot write progress keyed by the old step ids.
+	Built    string           `json:"built,omitempty"`
+	Repos    []RepoFront      `json:"repos"`
+	Overview HTMLSection      `json:"overview"`
+	Setup    HTMLSection      `json:"setup"`
+	Modules  []PModule        `json:"modules"`
+	PR       *PPR             `json:"pr,omitempty"`
+	Practice *PPractice       `json:"practice,omitempty"`
+	Concepts []PConcept       `json:"concepts"`
+	Files    map[string]PFile `json:"files"`
+	Total    int              `json:"total"`
 }
 
 // HTMLSection is rendered Markdown with screenshots.

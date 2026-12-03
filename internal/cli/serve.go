@@ -28,11 +28,19 @@ func portFlag(e *env, name string, args []string) (int, bool) {
 }
 
 func runServe(e *env, args []string) int {
-	port, ok := portFlag(e, "serve", args)
-	if !ok {
+	fs := flags(e, "serve")
+	port := fs.Int("port", store.DefaultPort, "port on 127.0.0.1")
+	idle := fs.Duration("idle", server.DefaultIdle, "stop after this long without a visitor (0: never)")
+	if !parse(e, fs, args) {
 		return 1
 	}
-	if err := server.Serve(port, Version); err != nil {
+	if *port < 1 || *port > 65535 {
+		return fail(e, "--port must be 1-65535")
+	}
+	if *idle < 0 {
+		return fail(e, "--idle must not be negative")
+	}
+	if err := server.Serve(*port, Version, *idle); err != nil {
 		return fail(e, "%v", err)
 	}
 	return 0

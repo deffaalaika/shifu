@@ -89,7 +89,6 @@ type Commands struct {
 // Website holds the local website settings.
 type Website struct {
 	Port        int  `json:"port"`
-	Autostart   bool `json:"autostart"`
 	OpenBrowser bool `json:"openBrowser"`
 }
 

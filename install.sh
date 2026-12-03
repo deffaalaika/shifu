@@ -13,6 +13,22 @@ mkdir -p "$DEST"
 
 runs() { "$1/bin/shifu" version >/dev/null 2>&1; }
 
+# Older versions could start the website at login. It now runs only while you use it, so a
+# login item left by one of them is removed.
+plist="$HOME/Library/LaunchAgents/dev.shifu.server.plist"
+if [ -e "$plist" ]; then
+  launchctl bootout "gui/$(id -u)/dev.shifu.server" 2>/dev/null || true
+  rm -f "$plist"
+  echo "   removed the website's login item (the website now runs only while you use it)"
+fi
+unit="$HOME/.config/systemd/user/shifu.service"
+if [ -e "$unit" ]; then
+  systemctl --user disable --now shifu.service 2>/dev/null || true
+  rm -f "$unit"
+  systemctl --user daemon-reload 2>/dev/null || true
+  echo "   removed the website's login item (the website now runs only while you use it)"
+fi
+
 if [ -e "$dst" ]; then
   if diff -rq -x .DS_Store "$SRC/shifu-setup" "$dst" >/dev/null 2>&1 && runs "$dst"; then
     echo "   ok   $dst (already up to date)"

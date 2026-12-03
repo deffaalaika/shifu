@@ -5,15 +5,14 @@ placeholders with real values.
 
 ## Preflight
 
-1. `shifu up --port {{.Port}}` so the website is running.
-2. `shifu version`. If it differs from `baseVersion` in this skill's `.shifu.json`, tell
+1. `shifu version`. If it differs from `baseVersion` in this skill's `.shifu.json`, tell
    {{.A.You.Name}} once to run `/shifu-setup update` when convenient, and continue.
-3. Find the repo: `git rev-parse --show-toplevel` in the current directory, matched against the
+2. Find the repo: `git rev-parse --show-toplevel` in the current directory, matched against the
    repos in `references/profile.md`. Not there: "New repo" below, then come back.
-4. Read `references/repos/<repo>.md`, `references/commit-strategy.md`, `references/verify.md`
+3. Read `references/repos/<repo>.md`, `references/commit-strategy.md`, `references/verify.md`
    and the repo's playbook in `references/playbooks/`. The repo's mode (build or plan) is in
    `references/profile.md`; follow "Build" or "Plan mode" below accordingly.
-5. Look, read-only, at the developer's repo: `git status --short` and the current branch. Mention
+4. Look, read-only, at the developer's repo: `git status --short` and the current branch. Mention
    uncommitted work only if it matters to the task; nothing you do touches it.
 
 ## Understand
@@ -86,10 +85,13 @@ questions on the website, checked by themselves, no AI)?
    Reuse concept ids from `concepts list`. Setup starts their branch at `baseSha`
    (`git switch -c <branch> <baseSha>`), so every step matches the code they see.
 3. `shifu project compile --id <id>` and fix every issue until it prints `"ok": true`.
-4. `shifu project publish --id <id>` prints the URL.{{if .A.Website.OpenBrowser}} Open it for them
+4. `shifu up --port {{.Port}}`, then `shifu project publish --id <id>` prints the URL. The website
+   runs only while a page of it is open and stops on its own 30 minutes after the last one
+   closes; nothing runs in the background before that.{{if .A.Website.OpenBrowser}} Open it for them
    (`open "<url>"` on macOS, `xdg-open "<url>"` on Linux).{{end}}
-5. Tell {{.A.You.Name}}: the URL, the number of steps and commits, and that the ask button on each
-   step copies a command to paste here.
+5. Tell {{.A.You.Name}}: the URL, the number of steps and commits, that the ask button on each
+   step copies a command to paste here, and that `/shifu open` brings the website back after it
+   stopped.
 
 ## Plan mode
 
@@ -106,7 +108,7 @@ developer's repo and run only read-only checks (existing tests, check tasks).
    steps are not pre-verified and that `/shifu verify` checks their commits.
 4. `shifu project compile --id <id> --repo-path <repo>=<repo path>`: with `--repo-path`, compile
    checks that every find block occurs exactly once at that point. Fix every issue.
-5. `shifu project publish --id <id> --repo-path <repo>=<repo path>`, then tell {{.A.You.Name}} as in
+5. `shifu up --port {{.Port}}`, then `shifu project publish --id <id> --repo-path <repo>=<repo path>`, then tell {{.A.You.Name}} as in
    Course step 5.
 
 ## Ask
@@ -117,9 +119,9 @@ developer's repo and run only read-only checks (existing tests, check tasks).
    (`m2s3` is the third `## Step:` of the second `# Module:`), and its code in the reference clone
    (`shifu work info --id <project>`) or in `<home>/projects/<project>/reference.json`.
 2. Answer as their senior: short, concrete, citing the code. If the question shows the course was
-   unclear or wrong, say so and offer to fix the course and republish. Fix steps in place; never
-   insert or remove a step (add one only at the end of a module): ticks, notes and answers are
-   stored by step position (`m2s3`).
+   unclear or wrong, say so and offer to fix the course and republish. Fix steps in place where
+   you can; when a step must be inserted or removed, recompiling keeps the developer's ticks,
+   notes and answers on their steps.
 3. Save the answer under the step on the website: write it to a file in `<home>/tmp/`, then
    `shifu project qa --id <project> --step <step> --question "<question>" --answer-file <file>`.
 

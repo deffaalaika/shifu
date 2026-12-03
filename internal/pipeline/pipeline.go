@@ -79,8 +79,17 @@ func Compile(id string, repoPaths map[string]string) (*course.Project, []course.
 	if err != nil {
 		return nil, nil, err
 	}
+	p.Built = time.Now().UTC().Format(time.RFC3339Nano)
+	old, _ := store.LoadProject(id) // the previous compile, if any
 	if err := fsx.WriteJSON(filepath.Join(dir, "project.json"), p); err != nil {
 		return nil, nil, err
+	}
+	if old != nil {
+		// Ticks, notes and answers are stored by step id; keep them on their step when
+		// steps were inserted or removed.
+		if err := store.MoveSteps(id, course.StepMoves(old, p)); err != nil {
+			return nil, nil, err
+		}
 	}
 	meta.Title, meta.Mode, meta.Repos = c.Front.Title, c.Front.Mode, c.Front.Repos
 	return p, nil, store.SaveMeta(meta)

@@ -90,7 +90,22 @@ grep -q '"v0.0.1-test"' <<<"$VER" || fail "update kept the old version: $VER"
 if bash "$ROOT/get-shifu.sh" --frce >"$WORK/out9" 2>&1; then fail "unknown option accepted"; fi
 grep -q "Unknown option" "$WORK/out9" || { cat "$WORK/out9"; fail "no unknown-option message"; }
 
-# 9. build from source (needs Go, like the release build itself)
+# 9. a login item from an older version is removed: the website runs only when needed
+LI="$WORK/li"
+mkdir -p "$LI/home/Library/LaunchAgents" "$LI/home/.config/systemd/user" "$LI/bin"
+touch "$LI/home/Library/LaunchAgents/dev.shifu.server.plist" "$LI/home/.config/systemd/user/shifu.service"
+mkdir -p "$WORK/x" && unzip -qo "$WORK/dist/shifu-$os-$arch.zip" -d "$WORK/x"
+for tool in launchctl systemctl; do
+  printf '#!/bin/sh\necho "%s $*" >>"%s/calls"\n' "$tool" "$LI" >"$LI/bin/$tool"
+  chmod +x "$LI/bin/$tool"
+done
+(cd "$WORK" && HOME="$LI/home" PATH="$LI/bin:$PATH" bash "$WORK/x/shifu/install.sh" --force >"$WORK/out10" 2>&1) || { cat "$WORK/out10"; fail "install with an old login item failed"; }
+[ ! -e "$LI/home/Library/LaunchAgents/dev.shifu.server.plist" ] || fail "old launchd login item kept"
+[ ! -e "$LI/home/.config/systemd/user/shifu.service" ] || fail "old systemd login item kept"
+grep -q "launchctl bootout gui/$(id -u)/dev.shifu.server" "$LI/calls" || fail "launchd job not stopped: $(cat "$LI/calls" 2>/dev/null)"
+grep -q "systemctl --user disable --now shifu.service" "$LI/calls" || fail "systemd unit not stopped: $(cat "$LI/calls" 2>/dev/null)"
+
+# 10. build from source (needs Go, like the release build itself)
 export HOME="$WORK/home2"
 mkdir -p "$HOME"
 SRCDL="$WORK/srcdl"

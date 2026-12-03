@@ -38,5 +38,5 @@
       "dependsOn": []
     }
   ],
-  "website": { "port": 4747, "autostart": false, "openBrowser": true }
+  "website": { "port": 4747, "openBrowser": true }
 }
