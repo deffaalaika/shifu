@@ -105,3 +105,4 @@ repos (note the conflict instead).
 |---|---|---|
 | Port | 4747, or the next free one | `website.port` |
 | Open the browser when a course is published? | yes | `website.openBrowser` |
+| Add a terminal command that opens the website without Claude Code? | yes, named `shifu-open` | not saved: written to the shell's startup file (birth step 7) |
