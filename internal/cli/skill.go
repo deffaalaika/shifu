@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deffaalaika/shifu/internal/autostart"
 	"github.com/deffaalaika/shifu/internal/claudesettings"
 	"github.com/deffaalaika/shifu/internal/home"
 	"github.com/deffaalaika/shifu/internal/profile"
@@ -137,51 +136,4 @@ func firstPositional(args []string) (string, []string) {
 		return a, rest
 	}
 	return "", args
-}
-
-func autostartSubs() map[string]sub {
-	return map[string]sub{
-		"enable":  {"start the website at login", autostartEnable},
-		"disable": {"stop starting the website at login", autostartDisable},
-		"status":  {"is the login item installed?", autostartStatus},
-	}
-}
-
-func runAutostart(e *env, args []string) int { return dispatch(e, "autostart", autostartSubs(), args) }
-
-func autostartEnable(e *env, args []string) int {
-	port, ok := portFlag(e, "autostart enable", args)
-	if !ok {
-		return 1
-	}
-	bin, err := executable()
-	if err != nil {
-		return fail(e, "%v", err)
-	}
-	dir, err := home.Dir()
-	if err != nil {
-		return fail(e, "%v", err)
-	}
-	if err := autostart.Enable(bin, port, dir); err != nil {
-		return fail(e, "%v", err)
-	}
-	JSON(e.stdout, map[string]any{"enabled": true, "port": port})
-	return 0
-}
-
-func autostartDisable(e *env, _ []string) int {
-	if err := autostart.Disable(); err != nil {
-		return fail(e, "%v", err)
-	}
-	JSON(e.stdout, map[string]bool{"enabled": false})
-	return 0
-}
-
-func autostartStatus(e *env, _ []string) int {
-	on, err := autostart.Status()
-	if err != nil {
-		return fail(e, "%v", err)
-	}
-	JSON(e.stdout, map[string]bool{"enabled": on})
-	return 0
 }

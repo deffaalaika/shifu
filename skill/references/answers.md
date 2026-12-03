@@ -40,7 +40,6 @@ check` validates it; `shifu skill render` turns it into `~/.claude/skills/shifu/
 | `repos[].commands` | `build`, `test`, `lint`, `run` | The repo's own commands. |
 | `repos[].dependsOn` | repo names | Repos whose artifacts this one consumes. |
 | `website.port` | 1-65535 | Website port (4747 if 0). |
-| `website.autostart` | `true`, `false` | Start the website at login. |
 | `website.openBrowser` | `true`, `false` | Open the course after publishing. |
 
 ## Example
@@ -91,6 +90,6 @@ check` validates it; `shifu skill render` turns it into `~/.claude/skills/shifu/
       "dependsOn": []
     }
   ],
-  "website": { "port": 4747, "autostart": false, "openBrowser": true }
+  "website": { "port": 4747, "openBrowser": true }
 }
 ```

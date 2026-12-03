@@ -37,7 +37,7 @@ skill is `~/.shifu/profile/answers.json`.
 - **update** - the base was updated: `references/birth.md`, section "Update".
 - **edit <section>** - redo one interview section: `references/birth.md`, section "Edit".
 - **add-repo <path>** - `references/birth.md`, section "Add a repo".
-- **status** - `shifu doctor`, `shifu profile check`, `shifu autostart status`, `shifu status`.
+- **status** - `shifu doctor`, `shifu profile check`, `shifu status`.
 
 Read `references/birth.md` before doing any of these, and `references/interview.md` before
 asking anything.
@@ -55,7 +55,7 @@ asking anything.
    then `shifu skill render`. Never hand-edit the generated skill; its `custom.md` is the only
    file the developer edits by hand.
 5. **Ask before touching anything outside `~/.shifu` and `~/.claude/skills/shifu`**, such as
-   Claude Code settings or login items.
+   Claude Code settings.
 6. **Resumable.** Save answers after each section. When birth is resumed, skip the sections
    already in answers.json and say which ones you are skipping.
 7. **Never invent** paths, commands or conventions. If detection and the developer disagree, the

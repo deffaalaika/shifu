@@ -359,7 +359,7 @@ func TestUpAdoptsARunningServerOfTheSameVersion(t *testing.T) {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
 	p := freePort(t)
-	srv := exec.Command(bin, "serve", "--port", strconv.Itoa(p)) // as a login item would
+	srv := exec.Command(bin, "serve", "--port", strconv.Itoa(p)) // started in a terminal
 	srv.Env = append(os.Environ(), "SHIFU_HOME="+home)
 	if err := srv.Start(); err != nil {
 		t.Fatal(err)
@@ -374,5 +374,66 @@ func TestUpAdoptsARunningServerOfTheSameVersion(t *testing.T) {
 	store.RemoveServerInfo() // its record is gone (for example removed by an older shifu down)
 	if u, err := Up(p, bin, "dev"); err != nil || !strings.Contains(u, strconv.Itoa(p)) {
 		t.Fatalf("Up next to a healthy server of the same version: %q, %v", u, err)
+	}
+}
+
+func TestServeStopsWhenIdle(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("SHIFU_HOME", home)
+	p := freePort(t)
+	done := make(chan error, 1)
+	go func() { done <- Serve(p, "dev", 300*time.Millisecond) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Serve: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the website kept running with nobody using it")
+	}
+	if info, _ := store.LoadServerInfo(); info != nil {
+		t.Fatalf("server.json left behind: %+v", info)
+	}
+}
+
+func TestServeStaysUpWhileUsed(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("SHIFU_HOME", home)
+	p := freePort(t)
+	done := make(chan error, 1)
+	go func() { done <- Serve(p, "dev", 400*time.Millisecond) }()
+	deadline := time.Now().Add(1500 * time.Millisecond) // well past the idle time
+	for time.Now().Before(deadline) {
+		select {
+		case <-done:
+			t.Fatal("stopped while an open page kept asking")
+		default:
+		}
+		healthy(p) // what an open page's heartbeat does
+		time.Sleep(100 * time.Millisecond)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not stop after the page went away")
+	}
+}
+
+func TestPutProgressFromAStalePageIsRefused(t *testing.T) {
+	id := seed(t)
+	dir, _ := store.ProjectDir(id)
+	p, _ := store.LoadProject(id)
+	p.Built = "2026-12-03T10:00:00.5Z" // recompiled after the page was loaded
+	fsx.WriteJSON(filepath.Join(dir, "project.json"), p)
+	path := "/api/projects/" + id + "/progress"
+	body := `{"schema":1,"steps":{"m1s1":{"done":true}}}`
+	if rec := do(t, "PUT", path, body, map[string]string{"X-Shifu": "1", "X-Shifu-Built": "2026-12-01T00:00:00Z"}); rec.Code != http.StatusConflict {
+		t.Fatalf("save from a page of an older compile → %d, want 409", rec.Code)
+	}
+	if got, _ := store.LoadProgress(id); got.Steps["m1s1"].Done {
+		t.Fatal("a stale page overwrote the progress")
+	}
+	if rec := do(t, "PUT", path, body, map[string]string{"X-Shifu": "1", "X-Shifu-Built": "2026-12-03T10:00:00.5Z"}); rec.Code != http.StatusNoContent {
+		t.Fatalf("save from the current page → %d %s", rec.Code, rec.Body)
 	}
 }

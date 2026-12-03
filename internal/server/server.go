@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -164,6 +165,12 @@ func (a *api) progress(w http.ResponseWriter, r *http.Request) {
 func (a *api) putProgress(w http.ResponseWriter, r *http.Request) {
 	if _, ok := projectDir(w, r); !ok {
 		return
+	}
+	if b := r.Header.Get("X-Shifu-Built"); b != "" {
+		if cur, err := store.LoadProject(r.PathValue("id")); err == nil && cur.Built != "" && cur.Built != b {
+			http.Error(w, "the course was updated after this page was loaded; reload the page", http.StatusConflict)
+			return
+		}
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, store.MaxProgressBytes))
 	var tooBig *http.MaxBytesError
@@ -327,8 +334,13 @@ func (a *api) files(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
 }
 
-// Serve runs the website on 127.0.0.1:port until SIGINT or SIGTERM.
-func Serve(port int, version string) error {
+// DefaultIdle is how long the website keeps running without a visitor. Open pages send a
+// heartbeat every minute, so it runs while a page is open and stops on its own after.
+const DefaultIdle = 30 * time.Minute
+
+// Serve runs the website on 127.0.0.1:port until SIGINT or SIGTERM, or until nobody used it
+// for idle (0: never).
+func Serve(port int, version string, idle time.Duration) error {
 	if _, err := fs.Stat(web.FS, "index.html"); err != nil {
 		return err
 	}
@@ -336,8 +348,16 @@ func Serve(port int, version string) error {
 	if err != nil {
 		return err
 	}
-	srv := &http.Server{Handler: Handler(port, version), ReadHeaderTimeout: 5 * time.Second}
-	// Record ourselves, whoever started us (shifu up, launchd, systemd, a terminal).
+	var mu sync.Mutex
+	last := time.Now()
+	h := Handler(port, version)
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		last = time.Now()
+		mu.Unlock()
+		h.ServeHTTP(w, r)
+	}), ReadHeaderTimeout: 5 * time.Second}
+	// Record ourselves, whoever started us (shifu up or a terminal).
 	if err := store.SaveServerInfo(store.ServerInfo{PID: os.Getpid(), Port: port, Version: version, StartedAt: time.Now().UTC().Format(time.RFC3339)}); err != nil {
 		l.Close()
 		return err
@@ -351,12 +371,48 @@ func Serve(port int, version string) error {
 	defer stop()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(l) }()
+	idleC := make(chan struct{})
+	if idle > 0 {
+		quit := make(chan struct{})
+		defer close(quit)
+		go func() {
+			tick := time.NewTicker(checkEvery(idle))
+			defer tick.Stop()
+			for {
+				select {
+				case <-quit:
+					return
+				case <-tick.C:
+					mu.Lock()
+					quiet := time.Since(last)
+					mu.Unlock()
+					if quiet >= idle {
+						close(idleC)
+						return
+					}
+				}
+			}
+		}()
+	}
 	select {
 	case err := <-errc:
 		return err
 	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		return srv.Shutdown(shutdown)
+	case <-idleC:
 	}
+	shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdown)
+}
+
+// checkEvery is how often Serve looks whether it has been idle long enough.
+func checkEvery(idle time.Duration) time.Duration {
+	d := idle / 10
+	if d > 30*time.Second {
+		d = 30 * time.Second
+	}
+	if d < 10*time.Millisecond {
+		d = 10 * time.Millisecond
+	}
+	return d
 }

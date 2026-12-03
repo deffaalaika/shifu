@@ -111,6 +111,10 @@ mode too: for a plan-mode repo Claude cannot make a clone or write code, even by
 Every project gets a page, and the history of all of them stays: projects in progress first, then
 finished ones.
 
+The website runs only while you use it. Claude starts it when a course is published, and
+`/shifu open` starts it any time. An open page keeps it running, and it stops on its own 30
+minutes after the last page closes. Nothing starts at login or keeps running in the background.
+
 - Tick steps as you finish them; finished steps get the master's seal, and the page remembers
   where you stopped.
 - Diffs with line numbers, "Copy new code" and "Copy old code", and the whole file when you need
@@ -154,12 +158,13 @@ then in Claude Code:
 /shifu-setup update
 ```
 
-Your answers, lessons, repo notes and `~/.claude/skills/shifu/custom.md` are kept.
+Your answers, lessons, repo notes and `~/.claude/skills/shifu/custom.md` are kept. Updating also
+removes the login item that older versions could add, since the website now runs only while you
+use it.
 
 ## Uninstall
 
 ```bash
-~/.claude/skills/shifu-setup/bin/shifu autostart disable
 ~/.claude/skills/shifu-setup/bin/shifu down
 rm -rf ~/.claude/skills/shifu-setup ~/.claude/skills/shifu ~/.shifu
 ```

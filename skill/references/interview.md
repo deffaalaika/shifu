@@ -104,5 +104,4 @@ repos (note the conflict instead).
 | Question | Default | answers.json |
 |---|---|---|
 | Port | 4747, or the next free one | `website.port` |
-| Start the website when you log in? | no | `website.autostart` |
 | Open the browser when a course is published? | yes | `website.openBrowser` |

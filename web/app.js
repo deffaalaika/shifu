@@ -14,6 +14,8 @@
   const I18N = {
     en: {
       saving: 'Saving', saved: 'Saved', notSaved: 'Not saved, retrying',
+      stopped: 'The website has stopped. Start it again with /shifu open in Claude Code.',
+      courseChanged: 'This course was updated. Reload the page to continue.', reload: 'Reload',
       nothingHere: 'Nothing here', wentWrong: 'Something went wrong', gone: 'This page or project does not exist (any more).', backToProjects: 'Back to projects',
       projects: 'Projects', concepts: 'Concepts', lede: 'Built and verified first, then written up for you to build yourself.',
       inProgress: 'In progress', finished: 'Finished', continueTo: 'Continue: ', everyDone: 'Every step done', stepsOf: '{done} of {total} steps',
@@ -46,6 +48,8 @@
     },
     id: {
       saving: 'Menyimpan', saved: 'Tersimpan', notSaved: 'Belum tersimpan, mencoba lagi',
+      stopped: 'Website-nya berhenti. Jalankan lagi dengan /shifu open di Claude Code.',
+      courseChanged: 'Kursus ini sudah diperbarui. Muat ulang halaman untuk lanjut.', reload: 'Muat ulang',
       nothingHere: 'Tidak ada apa-apa di sini', wentWrong: 'Ada yang salah', gone: 'Halaman atau project ini tidak ada (lagi).', backToProjects: 'Kembali ke daftar project',
       projects: 'Project', concepts: 'Konsep', lede: 'Dibangun dan diverifikasi dulu, lalu ditulis supaya kamu bisa membangunnya sendiri.',
       inProgress: 'Sedang dikerjakan', finished: 'Selesai', continueTo: 'Lanjut: ', everyDone: 'Semua step selesai', stepsOf: '{done} dari {total} step',
@@ -91,9 +95,6 @@
   let cur = null; // { id, p, prog, qa, steps: [{id, title, label}] }
   let copies = [];
   let searchIndex = null;
-  let saveTimer = 0;
-  let saving = false;
-  let saveAgain = false;
   let toastTimer = 0;
 
   async function get(path) {
@@ -141,33 +142,83 @@
     saveEl.className = 'save ' + (cls || '');
   }
 
-  function queueSave() {
-    if (!cur) return;
-    setSave(t('saving'), '');
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(flush, 400);
+  // Saves progress per project: a change waits 400 ms (more changes join it), a failed save is
+  // retried every 3 s, and nothing depends on the page shown, so leaving a project right after a
+  // change still saves it. leave() sends what is still waiting when the page closes.
+  function makeSaver(put, show, timer) {
+    const pending = new Map();
+    let busy = false, handle = null, flight = Promise.resolve();
+    const later = (ms) => { timer.clear(handle); handle = timer.set(run, ms); };
+    function run() {
+      if (busy || !pending.size) return flight;
+      busy = true;
+      flight = (async () => {
+        let failed = false;
+        while (pending.size && !failed) {
+          const jobs = [...pending];
+          pending.clear();
+          for (const [id, prog] of jobs) {
+            try { await put(id, prog, false); } catch { failed = true; if (!pending.has(id)) pending.set(id, prog); }
+          }
+        }
+        busy = false;
+        if (failed) { show('bad'); later(3000); } else show('ok');
+      })();
+      return flight;
+    }
+    return {
+      queue(id, prog) { pending.set(id, prog); show('saving'); later(400); },
+      async settle() { timer.clear(handle); await run(); await flight; },
+      leave() { for (const [id, prog] of pending) put(id, prog, true).catch(() => {}); pending.clear(); },
+    };
   }
 
-  async function flush() {
-    if (!cur) return;
-    if (saving) { saveAgain = true; return; }
-    saving = true;
-    const id = cur.id;
-    try {
+  const built = {}; // project id -> the compile its page shows; the server refuses saves from an older one
+  const saver = makeSaver(
+    async (id, prog, keepalive) => {
       const r = await fetch('/api/projects/' + enc(id) + '/progress', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-Shifu': '1' },
-        body: JSON.stringify(cur.prog),
+        keepalive,
+        headers: { 'Content-Type': 'application/json', 'X-Shifu': '1', 'X-Shifu-Built': built[id] || '' },
+        body: JSON.stringify(prog),
       });
+      if (r.status === 409) { notice('changed', t('courseChanged'), true); return; }
       if (!r.ok) throw new Error(String(r.status));
-      setSave(t('saved'), 'ok');
-    } catch {
-      setSave(t('notSaved'), 'bad');
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(flush, 3000);
-    } finally {
-      saving = false;
-      if (saveAgain) { saveAgain = false; flush(); }
+    },
+    (state) => {
+      if (!cur) return;
+      if (state === 'saving') setSave(t('saving'), '');
+      else if (state === 'ok') setSave(t('saved'), 'ok');
+      else setSave(t('notSaved'), 'bad');
+    },
+    { set: (f, ms) => setTimeout(f, ms), clear: (h) => clearTimeout(h) },
+  );
+
+  function queueSave() {
+    if (cur) saver.queue(cur.id, cur.prog);
+  }
+
+  /* notices: the website stopped, or the course changed under this page */
+
+  let noticeEl = null;
+  function notice(kind, text, reload) {
+    if (!text) {
+      if (noticeEl && (!kind || noticeEl.dataset.kind === kind)) { noticeEl.remove(); noticeEl = null; }
+      return;
+    }
+    if (!noticeEl) {
+      noticeEl = document.createElement('div');
+      noticeEl.className = 'notice';
+      noticeEl.setAttribute('role', 'status');
+      document.body.appendChild(noticeEl);
+    }
+    noticeEl.dataset.kind = kind;
+    noticeEl.textContent = text;
+    if (reload) {
+      const b = document.createElement('button');
+      b.textContent = t('reload');
+      b.addEventListener('click', () => location.reload());
+      noticeEl.append(b);
     }
   }
 
@@ -348,10 +399,12 @@
       if (stepId) goTo(stepId, true);
       return;
     }
+    await saver.settle(); // its last changes first, so they are in what we load
     const base = '/api/projects/' + enc(id);
     const [p, prog, qa, cons] = await Promise.all([get(base), get(base + '/progress'), get(base + '/qa'), get('/api/concepts').catch(() => [])]);
     copies = [];
     cur = { id, p, prog, qa, steps: [] };
+    built[id] = p.built || '';
     const seen = new Set(cons.filter((c) => c.projects > 1).map((c) => c.id));
     p.modules.forEach((m) => m.steps.forEach((s) => cur.steps.push({ id: s.id, title: s.title, label: m.index + '.' + s.index })));
     const repos = p.repos || [];
@@ -703,5 +756,14 @@
   });
 
   window.addEventListener('hashchange', route);
+  window.addEventListener('pagehide', () => saver.leave());
+
+  // The website runs only while it is used: an open page says so every minute, and the server
+  // stops on its own 30 minutes after the last page closed.
+  setInterval(() => {
+    fetch('/api/health', { cache: 'no-store' })
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); notice('stopped', ''); })
+      .catch(() => notice('stopped', t('stopped')));
+  }, 60000);
   get('/api/settings').then((s) => setLang(s.language)).catch(() => setLang('en')).finally(route);
 }

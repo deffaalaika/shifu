@@ -40,7 +40,6 @@ func commands() map[string]command {
 		"profile":         {"check the birth answers", runProfile},
 		"skill":           {"render the personal skill", runSkill},
 		"claude-settings": {"adjust Claude Code settings for shifu", runClaudeSettings},
-		"autostart":       {"run the website at login", runAutostart},
 	}
 }
 
@@ -54,7 +53,6 @@ func subcommands() map[string]map[string]sub {
 		"profile":         profileSubs(),
 		"skill":           skillSubs(),
 		"claude-settings": settingsSubs(),
-		"autostart":       autostartSubs(),
 	}
 }
 

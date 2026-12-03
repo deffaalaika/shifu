@@ -101,13 +101,7 @@ shifu claude-settings add-dir ~/.shifu
 
 Run it only after they agree. It keeps a backup of their settings.
 
-## 11. Website at login (if they chose it)
-
-```bash
-shifu autostart enable --port <port>
-```
-
-## 12. Welcome page
+## 11. Welcome page
 
 ```bash
 shifu up --port <port>
@@ -115,15 +109,17 @@ shifu project welcome
 ```
 
 Give them the URL. If they chose to open the browser automatically, run `shifu open --port <port>`.
+The website runs only while a page of it is open: it stops on its own 30 minutes after the last
+one closes, nothing starts at login, and `/shifu open` brings it back.
 
-## 13. Baseline check (ask first, takes minutes)
+## 12. Baseline check (ask first, takes minutes)
 
 For each repo with a test command, offer to run it once in that repo, read-only, to prove the
 commands work. Use only check tasks, never source-changing ones (`*Format`, `*Apply`,
 auto-correct). Record the outcome and duration in the repo notes, then `shifu skill render`
 again.
 
-## 14. Finish
+## 13. Finish
 
 Tell the developer, briefly:
 - To start a task: open Claude Code in the repo and type `/shifu <the task or user story>`.
@@ -142,10 +138,8 @@ shifu profile check
 shifu skill render
 ```
 
-Then restart the website on the new binary: if autostart is enabled,
-`shifu autostart enable --port <port>` (it reloads the login item; do not use `shifu down` there,
-the login item would restart the old server at once). Otherwise `shifu down`, then
-`shifu up --port <port>`. Summarize what changed (new base version, files rewritten). Answers,
+Then `shifu down`, so the next course or `/shifu open` starts the website on the new binary.
+Summarize what changed (new base version, files rewritten). Answers,
 lessons, repo notes and `custom.md` are kept.
 
 ## Edit
@@ -156,8 +150,6 @@ then `shifu profile check` and `shifu skill render`.
 
 - After `edit rules`: if `rules.aiWritesCode` changed, ask whether every repo's `mode` should
   follow it (`no` is plan, `yes` is build). The repos' modes are what the skill acts on.
-- After `edit website`: if autostart is now on, `shifu autostart enable --port <port>`; if it was
-  on and is now off, `shifu autostart disable`, then `shifu down` and `shifu up --port <port>`.
 
 ## Add a repo
 
