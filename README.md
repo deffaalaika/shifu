@@ -112,7 +112,8 @@ Every project gets a page, and the history of all of them stays: projects in pro
 finished ones.
 
 The website runs only while you use it. Claude starts it when a course is published, and
-`/shifu open` starts it any time. An open page keeps it running, and it stops on its own 30
+`/shifu open` starts it any time, and so does `shifu-open` in any terminal, without Claude Code
+(setup offers this command). An open page keeps it running, and it stops on its own 30
 minutes after the last page closes. Nothing starts at login or keeps running in the background.
 
 - Tick steps as you finish them; finished steps get the master's seal, and the page remembers
@@ -168,6 +169,8 @@ use it.
 ~/.claude/skills/shifu-setup/bin/shifu down
 rm -rf ~/.claude/skills/shifu-setup ~/.claude/skills/shifu ~/.shifu
 ```
+
+and remove the `alias shifu-open=` line from `~/.zshrc` (or `~/.bashrc`) if setup added it.
 
 ## Requirements
 

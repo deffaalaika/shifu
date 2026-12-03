@@ -71,7 +71,14 @@ Ask the "Website" section. Check the port is free:
 lsof -nP -iTCP:<port> -sTCP:LISTEN
 ```
 
-Save.
+Save. If they want the terminal command, add it to their shell's startup file (`~/.zshrc` for
+zsh, `~/.bashrc` for bash; see `echo $SHELL`), unless a `shifu-open` alias is already there:
+
+```bash
+alias shifu-open='"$HOME/.claude/skills/shifu-setup/bin/shifu" open --port <port>'
+```
+
+It works in new terminals, or after `source ~/.zshrc`.
 
 ## 8. Check the answers
 
@@ -124,7 +131,8 @@ again.
 Tell the developer, briefly:
 - To start a task: open Claude Code in the repo and type `/shifu <the task or user story>`.
 - If `/shifu` does not appear yet, start a new Claude Code session.
-- The website address, and that `/shifu-setup update` refreshes the skill after updating shifu.
+- The website address, that `shifu-open` (if they took it) or `/shifu open` opens it any time,
+  and that `/shifu-setup update` refreshes the skill after updating shifu.
 - `custom.md` in `~/.claude/skills/shifu/` is theirs to edit; it is never overwritten.
 
 ---
@@ -148,6 +156,8 @@ lessons, repo notes and `custom.md` are kept.
 `website`: load answers.json, ask only that section with the current values as defaults, save,
 then `shifu profile check` and `shifu skill render`.
 
+- After `edit website`: if the port changed, update `--port` in the `shifu-open` line of their
+  shell's startup file.
 - After `edit rules`: if `rules.aiWritesCode` changed, ask whether every repo's `mode` should
   follow it (`no` is plan, `yes` is build). The repos' modes are what the skill acts on.
 
